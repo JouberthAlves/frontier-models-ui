@@ -1,3 +1,5 @@
+const inDegrees = (angle: number) => `${angle} ${Math.abs(angle) === 1 ? 'grau' : 'graus'}`;
+
 export const pt = {
   meta: {
     title: 'Frontier Models: jogos de corrida e sistemas solares feitos por IA',
@@ -21,7 +23,15 @@ export const pt = {
   sliders: {
     globe: 'Girar o globo: autor projetado',
     rings: 'Girar os anéis: posição na volta',
-    at: (zone: string, photo: number, total: number) => `${zone}, foto ${photo} de ${total}`
+    at: (zone: string, photo: number, total: number) => `${zone}, foto ${photo} de ${total}`,
+    planet: {
+      earth: 'Girar o planeta Terra',
+      moon: 'Girar a Lua',
+      mars: 'Girar o planeta Marte',
+      jupiter: 'Girar o planeta Júpiter',
+      saturn: 'Girar o planeta Saturno'
+    },
+    degrees: (turn: number, tilt: number) => `${inDegrees(turn)}${tilt ? `, inclinação de ${inDegrees(tilt)}` : ''}`
   },
   home: {
     line: (projects: number) => `Dois pedidos, ${projects}\u00a0projetos.`,
@@ -63,6 +73,8 @@ export const pt = {
   author: {
     line: (body: string) => `${body}, no Orbitarium dele.`,
     pair: (body: string) => `${body}: metade esquerda e metade direita.`,
+    drag: 'Arraste para girar.',
+    dragPair: 'Arraste para girar as duas.',
     bodies: 'Astro projetado',
     bodyNames: { earth: 'Terra', moon: 'Lua', mars: 'Marte', jupiter: 'Júpiter', saturn: 'Saturno' }
   },

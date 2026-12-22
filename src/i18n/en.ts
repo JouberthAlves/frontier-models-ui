@@ -1,5 +1,7 @@
 import type { Dict } from './pt';
 
+const inDegrees = (angle: number) => `${angle} ${Math.abs(angle) === 1 ? 'degree' : 'degrees'}`;
+
 export const en: Dict = {
   meta: {
     title: 'Frontier Models: racing games and solar systems made by AI',
@@ -22,7 +24,15 @@ export const en: Dict = {
   sliders: {
     globe: 'Spin the globe: projected author',
     rings: 'Spin the rings: position on the lap',
-    at: (zone, photo, total) => `${zone}, photo ${photo} of ${total}`
+    at: (zone, photo, total) => `${zone}, photo ${photo} of ${total}`,
+    planet: {
+      earth: 'Turn planet Earth',
+      moon: 'Turn the Moon',
+      mars: 'Turn planet Mars',
+      jupiter: 'Turn planet Jupiter',
+      saturn: 'Turn planet Saturn'
+    },
+    degrees: (turn, tilt) => `${inDegrees(turn)}${tilt ? `, tilted ${inDegrees(tilt)}` : ''}`
   },
   home: {
     line: projects => `Two prompts, ${projects}\u00a0projects.`,
@@ -64,6 +74,8 @@ export const en: Dict = {
   author: {
     line: body => `${body}, in its Orbitarium.`,
     pair: body => `${body}: left half and right half.`,
+    drag: 'Drag to turn it.',
+    dragPair: 'Drag to turn both.',
     bodies: 'Projected body',
     bodyNames: { earth: 'Earth', moon: 'Moon', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturn' }
   },
