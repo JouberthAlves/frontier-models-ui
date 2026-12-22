@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, type IUniform, type Material } from 'three';
+import { BufferAttribute, BufferGeometry, CustomBlending, DoubleSide, DynamicDrawUsage, Mesh, OneFactor, OneMinusSrcAlphaFactor, ShaderMaterial, type IUniform } from 'three';
 
 /** Order of the light on the dome. All of it comes after the water. */
 export const ORDER = { rows: 10, planet: 11, plates: 12 };
@@ -17,7 +17,7 @@ export function gridIndex(columns: number, lines: number): number[] {
 }
 
 /** Mesh whose vertices are thrown on the dome again every frame. */
-export function createSheet(vertices: number, index: number[], material: Material, order: number) {
+export function createSheet(vertices: number, index: number[], material: ShaderMaterial, order: number) {
   const geometry = new BufferGeometry();
   const position = new BufferAttribute(new Float32Array(vertices * 3), 3).setUsage(DynamicDrawUsage);
   geometry.setAttribute('position', position);

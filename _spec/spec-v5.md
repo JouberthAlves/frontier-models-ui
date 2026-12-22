@@ -123,6 +123,13 @@ Cada coisa na cena:
 - **Luz:** quente vinda do globo, mais um resto frio para a borda da maquete não sumir. Sem mapa de
   sombra, sem pós-processamento, sem bloom. Facho quase invisível (≤ .05).
 
+**Luz que emite brilho** (pedido do dono depois de ver a primeira versão: "tá tudo muito opaco"). Vale para o que é fonte
+de luz na sala, e só para isso: os circuitos na água (tubo âmbar), os pontos da volta (laranja-vermelho), a faixa azul no pé da
+parede, os planetas projetados e o traçado da Corrida. Texto, botão e fundo não brilham; o sinal do menu aberto, sim, por ser
+uma lampadinha. Receita, a mesma da coluna de luz do Off-Template e do feixe do UFO do Motionshelf: miolo quase branco, corpo na
+cor, halo largo que soma com o que está atrás, e a luz caindo no que está em volta (água, parede, pedra). As fotos não podem
+perder contraste, e a cor do halo nunca vira branco ou amarelo por excesso.
+
 ## 5. Controles e movimento
 
 Controles do shadcn sobre Radix, com o CSS do projeto (o repo não usa Tailwind): Select em "Comparar com…",

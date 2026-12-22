@@ -88,7 +88,7 @@
 .console button { position: relative; border-radius: 6px; background: var(--button); font-size: 24px; font-weight: 600; font-stretch: 80%; text-align: center; transition: background-color 0.15s, scale 0.1s, outline-color 0.1s; }
 .console button:active { scale: 0.97; }
 .console [aria-current] { background: #0b1014; box-shadow: inset 0 0 0 1px var(--edge); }
-.console [aria-current]::after { content: ''; position: absolute; left: 50%; bottom: 7px; width: 28px; height: 3px; margin-left: -14px; border-radius: 2px; background: var(--accent); }
+.console [aria-current]::after { content: ''; position: absolute; left: 50%; bottom: 7px; width: 28px; height: 3px; margin-left: -14px; border-radius: 2px; background: #ffb27d; box-shadow: 0 0 4px 1px var(--accent), 0 0 14px 2px rgb(232 116 42 / 0.75); }
 
 @media (hover: hover) {
   .back:hover, .author-label button:hover, .authors button:not([aria-pressed='true']):hover { background: rgb(244 241 234 / 0.14); }

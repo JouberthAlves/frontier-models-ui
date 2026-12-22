@@ -1,6 +1,8 @@
 import { Color, Group, Mesh, PerspectiveCamera, Raycaster, Scene, Vector2, Vector3, WebGLRenderer, type Material } from 'three';
 import type { Core } from './core';
 import { Caster, focalOf, homeCamera } from './framing';
+import { createGlow } from './glow';
+import { createHalo } from './halo';
 import { DOME_RADIUS, FOV, RIM, TAN_HALF_FOV } from './geometry';
 import { clamp01, easeInOut, mix } from './math';
 import { createMaquette } from './maquette';
@@ -13,13 +15,17 @@ import { createWater } from './water';
 
 /** How much lower the projection sits in the water: its image comes closer to the edge. */
 const SINK = 0.45;
+/** Strength of the halo around everything that gives light. */
+const GLOW = 0.62;
 
 /** The 3D room: draws what the core says. It keeps no choices of its own. */
 export function createStage(canvas: HTMLCanvasElement, wake: () => void) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   const scene = new Scene();
   const camera = new PerspectiveCamera(FOV, 1, 0.05, 60);
-  scene.background = new Color('#0b1014');
+  const behind = new Color('#0b1014');
+  const nothing = new Color(0);
+  scene.background = behind;
 
   const pictures = createPictures(renderer, wake);
   const caster = new Caster();
@@ -27,9 +33,10 @@ export function createStage(canvas: HTMLCanvasElement, wake: () => void) {
   const maquette = createMaquette(pictures);
   const rows = createRows(pictures, caster);
   const planet = createPlanet(pictures, caster);
+  const halo = createHalo(planet.mesh.material.uniforms, caster);
   const plates = createPlates(pictures, caster);
   const projection = new Group();
-  projection.add(rows.group, planet.mesh, plates.group);
+  projection.add(rows.group, halo.mesh, planet.mesh, plates.group);
   scene.add(maquette.root, projection);
 
   const water = createWater({
@@ -42,6 +49,12 @@ export function createStage(canvas: HTMLCanvasElement, wake: () => void) {
     }
   });
   scene.add(water.group);
+  const glow = createGlow(renderer, scene, camera);
+  function onlySources(on: boolean) {
+    scene.background = on ? nothing : behind;
+    room.dome.visible = !on;
+    water.source(on, glow.size);
+  }
 
   const light: Light = { day: 0, lamp: 1, floor: 1, project: 1, room: 0 };
   const ray = new Raycaster();
@@ -98,6 +111,7 @@ export function createStage(canvas: HTMLCanvasElement, wake: () => void) {
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       water.resize(width, height);
+      glow.resize(width, height);
     },
     /** Draws a frame and says whether something of the room itself still moves. */
     draw(core: Core, dt: number): boolean {
@@ -117,17 +131,20 @@ export function createStage(canvas: HTMLCanvasElement, wake: () => void) {
       // The planet lights up last.
       const late = easeInOut(clamp01(light.project * 2 - 1));
       let moving = planet.draw(core, dt, late, globe);
+      halo.draw(core);
       plates.draw(core, renderer.getPixelRatio());
       if (pictures.step(dt)) moving = true;
 
       if (water.draw(core, light, seated, dt)) moving = true;
       renderer.render(scene, camera);
+      glow.draw(GLOW * (1 - light.room), onlySources);
       return moving;
     },
     /** Compiles the shaders without blocking, and shows what already arrived. */
     async warmUp() {
       pictures.settle();
       await water.compile();
+      await glow.compile();
       await renderer.compileAsync(scene, camera);
     },
     pick(x: number, y: number, slack: number) {
@@ -142,6 +159,7 @@ export function createStage(canvas: HTMLCanvasElement, wake: () => void) {
       rows.dispose();
       pictures.dispose();
       water.dispose();
+      glow.dispose();
       scene.remove(water.group);
       scene.traverse(object => {
         if (!(object instanceof Mesh)) return;

@@ -11,7 +11,7 @@ import { createMirror } from './mirror';
 import { createNoise } from './noise';
 import type { Light } from './room';
 import {
-  BASIN, BEAD_FRAGMENT, BEAD_VERTEX, RIPPLE_LIFE, RIPPLES, SURFACE_VERTEX, THREAD_FRAGMENT, THREAD_VERTEX, WALL_GLOW, WATER
+  BASIN, BEAD_FRAGMENT, BEAD_VERTEX, RIPPLE_LIFE, RIPPLES, SURFACE_VERTEX, THREAD_FRAGMENT, THREAD_VERTEX, WALL_GLOW, WASH, WATER
 } from './waterShaders';
 
 /** A ripple of the pointer comes at most this often, in seconds and in distance. */
@@ -48,7 +48,7 @@ export function createWater({ renderer, scene, camera, reflecting, wake }: Water
     uLight: { value: 0 }, uDay: { value: 0 }, uLamp: { value: 0 }, uProject: { value: 0 }, uRoom: { value: 0 },
     uTime: { value: 0 }, uSeated: { value: 0 }, uReach: { value: 0 }, uHead: { value: 0 },
     uNoise: { value: noise }, uReflection: { value: mirror.texture }, uMirror: { value: mirror.matrix }, uRipples: { value: ripples },
-    uScreen: { value: new Vector2(1, 1) }, uThin: { value: 1 }, uFocus: { value: focus }, uAnyFocus: { value: 0 }, uLaps: { value: laps }
+    uScreen: { value: new Vector2(1, 1) }, uThin: { value: 1 }, uSource: { value: 0 }, uStrip: { value: 1 }, uFocus: { value: focus }, uAnyFocus: { value: 0 }, uLaps: { value: laps }
   };
   const material = (vertexShader: string, fragmentShader: string, more?: ShaderMaterialParameters) => new ShaderMaterial({ uniforms, vertexShader, fragmentShader, ...more });
 
@@ -61,10 +61,10 @@ export function createWater({ renderer, scene, camera, reflecting, wake }: Water
   water.rotation.x = -Math.PI / 2;
   water.position.y = WATER_Y;
   const glow = new Mesh(
-    new CylinderGeometry(DOME_RADIUS - 0.18, DOME_RADIUS - 0.18, 0.95, 96, 1, true),
+    new CylinderGeometry(DOME_RADIUS - 0.18, DOME_RADIUS - 0.18, WASH, 96, 1, true),
     material(SURFACE_VERTEX, WALL_GLOW, { side: BackSide, transparent: true, blending: AdditiveBlending, depthWrite: false })
   );
-  glow.position.y = CURB_Y + 0.475;
+  glow.position.y = CURB_Y + WASH / 2;
 
   const threads = new Mesh(new BufferGeometry(), material(THREAD_VERTEX, THREAD_FRAGMENT, { transparent: true, premultipliedAlpha: true, depthWrite: false, side: DoubleSide }));
   const beadAt = new BufferAttribute(new Float32Array(GAMES * 3), 3).setUsage(DynamicDrawUsage);
@@ -143,11 +143,22 @@ export function createWater({ renderer, scene, camera, reflecting, wake }: Water
   const last = { x: 99, z: 99, time: -99 };
   let turn = 0;
   let still = false;
+  const screen = new Vector2(1, 1);
+  let thin = 1;
   function ripple(x: number, z: number, click: boolean) {
     const time = uniforms.uTime.value;
     if (still || (!click && (time - last.time < RIPPLE_EVERY || Math.hypot(x - last.x, z - last.z) < RIPPLE_APART))) return;
     Object.assign(last, { x, z, time });
     ripples[turn++ % RIPPLES].set(x, z, time, click ? 0.06 : 0.03);
+  }
+
+  /** The strip of light goes out where the photos are projected over it: it would sparkle between them. */
+  const foot = new Vector3();
+  function stripShown({ shot, layout }: Core): number {
+    foot.set(0, CURB_Y, -DOME_RADIUS).project(camera);
+    const y = ((1 - foot.y) / 2) * layout.height;
+    const covered = Math.min((shot.bottom - y) / 24, (y - shot.top) / 24 + 1);
+    return 1 - Math.min(1, Math.max(0, covered));
   }
 
   /** The lowest ray of the camera reaches the far edge of the floor. */
@@ -169,6 +180,7 @@ export function createWater({ renderer, scene, camera, reflecting, wake }: Water
       uniforms.uProject.value = light.project;
       uniforms.uRoom.value = light.room;
       uniforms.uSeated.value = seated;
+      uniforms.uStrip.value = seated < 1 ? 1 : stripShown(core);
       uniforms.uReach.value = 1.2 + 10.4 * (1 - (1 - light.floor) ** 1.35);
       if (!still) uniforms.uTime.value += dt;
 
@@ -200,8 +212,17 @@ export function createWater({ renderer, scene, camera, reflecting, wake }: Water
       const dpr = renderer.getPixelRatio();
       mirror.resize(width, height);
       lay(mapFor(width, height));
-      uniforms.uScreen.value.set((width * dpr) / 2, (height * dpr) / 2);
-      uniforms.uThin.value = 0.62 * dpr;
+      uniforms.uScreen.value.copy(screen.set((width * dpr) / 2, (height * dpr) / 2));
+      uniforms.uThin.value = thin = 0.8 * dpr;
+    },
+    /** Only what gives light stays, drawn thick enough for a small picture of `size` px. */
+    source(on: boolean, size: Vector2) {
+      basin.visible = water.visible = !on;
+      uniforms.uSource.value = on ? 1 : 0;
+      if (on) uniforms.uScreen.value.copy(size).multiplyScalar(0.5);
+      else uniforms.uScreen.value.copy(screen);
+      // As thick, for its picture, on a phone as on a wide screen.
+      uniforms.uThin.value = on ? Math.max(size.x, size.y) * 0.0019 : thin;
     },
     compile: mirror.compile,
     dispose() {

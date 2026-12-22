@@ -7,13 +7,23 @@
 .track .track__lines .is-near { stroke-width: 3; opacity: 1; }
 .track.is-pair .track__lines .is-compared { stroke-width: 2; stroke-dasharray: 7 5; opacity: 1; }
 .track .track__lines .is-chosen, .track.is-pair .track__lines .is-chosen { opacity: 0; }
-.track__outline { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+.track__outline { fill: none; stroke: #fff3e0; stroke-width: 2.6; stroke-linejoin: round; }
+/* Neon: colour around a core almost white. The halo adds to the photo behind instead of covering it. */
+.track__halo { fill: none; stroke: #ff7a2b; stroke-linejoin: round; mix-blend-mode: plus-lighter; }
+.track__halo.is-wide { stroke-width: 14; opacity: 0.26; filter: blur(9px); }
+.track__halo.is-near-line { stroke-width: 5.5; opacity: 0.7; filter: blur(2.5px); }
 .track__tail { fill: none; stroke: var(--dot); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
-.track__dot { fill: var(--dot); stroke: #10161c; stroke-width: 8; }
+.track__dot { fill: #ff4a1c; stroke: #ffe2c4; stroke-width: 7; filter: drop-shadow(0 0 14px #ff4a1c) drop-shadow(0 0 34px #ff4a1c); }
 /* A fixed scene is not a place of the lap. */
 :is(.track__tail, .track__dot) { transition: opacity 0.12s; }
 .is-scene :is(.track__tail, .track__dot) { opacity: 0; }
 .track__handles path { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+/* A small drawing: the halo keeps its share of it. */
+@media (max-width: 859.98px) {
+  .track__outline { stroke-width: 2; }
+  .track__halo.is-wide { stroke-width: 9; filter: blur(6px); }
+  .track__halo.is-near-line { stroke-width: 3.5; filter: blur(1.8px); }
+}
 @keyframes track-photo { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .track__lines path { transition: none; }

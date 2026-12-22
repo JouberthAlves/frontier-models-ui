@@ -69,12 +69,15 @@ export function createTrack({ game, onPick, onPoint }: TrackOptions) {
     });
     return handle;
   });
+  // The projected line is a tube of light as well: the same path, wider and fainter, around a core almost white.
+  const halos = ['is-wide', 'is-near-line'].map(name => svg('path', { class: `track__halo ${name}` }));
   const element = svg(
     'svg',
     { class: 'track', viewBox: `0 0 ${W} ${H}`, role: 'img' },
     svg('clipPath', { id: clipId }, clip),
     pictures,
     svg('g', { class: 'track__lines' }, ...lines),
+    ...halos,
     outline,
     tail,
     dot,
@@ -134,6 +137,7 @@ export function createTrack({ game, onPick, onPoint }: TrackOptions) {
     const d = pathOf(form);
     clip.setAttribute('d', d);
     outline.setAttribute('d', d);
+    for (const halo of halos) halo.setAttribute('d', d);
     drawDot();
   }
 

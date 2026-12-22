@@ -1,4 +1,4 @@
-import { DOME_RADIUS, GAMES, WATER_Y } from './geometry';
+import { CURB_Y, DOME_RADIUS, GAMES, WATER_RADIUS, WATER_Y } from './geometry';
 
 // One set of uniforms for every part of the water. Lights go from 0 to 1.
 export const RIPPLES = 6;
@@ -6,15 +6,21 @@ export const RIPPLES = 6;
 export const RIPPLE_LIFE = 2.8;
 /** Width of a thread of light, radius of a bead, and how much a wave carries both. */
 const THREAD = 0.015;
-const BEAD = 0.036;
+const BEAD = 0.052;
 const SWAY = 0.5;
+/** How high the light of the strip climbs the wall. */
+export const WASH = 3.4;
 
 const float = (n: number) => n.toFixed(4);
 
+// Linear colours. A tube is almost white inside and its colour shows around it.
+const NEON = /* glsl */ `const vec3 TUBE = vec3(1., .34, .07), TUBE_CORE = vec3(1., .78, .5), COVE = vec3(.16, .46, 1.), COVE_CORE = vec3(.72, .88, 1.);`;
+
 const COMMON = /* glsl */ `
-  uniform float uLight, uDay, uLamp, uProject, uRoom, uTime, uReach;
+  uniform float uLight, uDay, uLamp, uProject, uRoom, uTime, uReach, uSource, uStrip;
   uniform sampler2D uNoise;
   const vec3 WARM = vec3(.871, .716, .479);
+  ${NEON}
   // 1 where the ring of light has already passed.
   float lit(float r) { return smoothstep(0., .08, uLight) * (1. - smoothstep(uReach - 2.2, uReach, r)); }
   // Light broken by the surface, almost still.
@@ -85,7 +91,7 @@ export const BASIN = /* glsl */ `${COMMON}
     float caught = mix(max(dot(vNormalWorld, low), 0.), 1., .25);
     light += WARM * lit(r) * caught * fall * mix(1.9, 4.2, wet) * (.75 + .6 * caustics(vPoint.xz) * ground);
     // And what is left of the light of the photos, on the curb.
-    light += WARM * uProject * .5 * (1. - wet) + vec3(.02);
+    light += WARM * uProject * .3 * (1. - wet) + COVE * lit(9.) * (1. - wet) * smoothstep(${float(WATER_RADIUS)}, ${float(DOME_RADIUS)}, r) * 3.4 * (1. - uRoom) + vec3(.02);
     vec3 color = stone * light;
     color *= 1. - .94 * smoothstep(${float(DOME_RADIUS - 0.24)}, ${float(DOME_RADIUS - 0.21)}, r); // shadow gap: the curb does not touch the wall
     gl_FragColor = vec4(color, 1.);
@@ -147,7 +153,7 @@ export const THREAD_VERTEX = /* glsl */ `${FLOATING}
     float real = abs(dot((c.xy / c.w - a.xy / a.w) * uScreen, across)) / .02 * ${float(THREAD / 2)};
     vHalf = max(real, uThin) * (1. + .4 * focus);
     vFine = min(1., real / uThin);
-    float reach = vHalf * 4. + 1.5;
+    float reach = vHalf * 9. + 2.;
     vSide = mark.y * reach;
     vBehind = mark.x - uLaps[i];
     // The film of water over it does not let the light through evenly.
@@ -157,9 +163,9 @@ export const THREAD_VERTEX = /* glsl */ `${FLOATING}
   }`;
 
 export const THREAD_FRAGMENT = /* glsl */ `
-  uniform float uDay, uLamp, uRoom, uHead;
+  uniform float uDay, uLamp, uRoom, uHead, uSource;
   varying float vSide, vHalf, vBehind, vStrength, vFine;
-  const vec3 WARM = vec3(.871, .716, .479);
+  ${NEON}
   void main() {
     float d = abs(vSide), u = fract(vBehind), left = uHead - u;
     // It lights up from where the bead is; behind the bead the thread stays a little warmer, like a trail.
@@ -168,11 +174,20 @@ export const THREAD_FRAGMENT = /* glsl */ `
     float trail = on * exp((u - 1.) * 36.) * smoothstep(.75, 1., uHead);
     float strength = vStrength + .5 * trail + tip;
     float core = smoothstep(vHalf + .6, vHalf - .6, d) * mix(.5, 1., vFine);
-    float halo = on * strength * .085 * exp(-d / (vHalf * 1.9)) * smoothstep(vHalf * 4. + 1.5, vHalf * 2., d);
-    vec3 color = vec3(.75, .82, .88) * uDay * .3 + WARM * (uLamp * .03 + .006 + on * .5 * strength);
+    float power = on * (.35 + .65 * strength);
+    // For the glow: a thick line of pure light.
+    if (uSource > .5) {
+      gl_FragColor = vec4(mix(TUBE, TUBE_CORE, .2) * core * power * 3.6 * (1. - uRoom), core);
+      return;
+    }
+    vec3 off = vec3(.75, .82, .88) * uDay * .3 + TUBE_CORE * (uLamp * .02 + .004);
+    vec3 color = mix(off, mix(TUBE, TUBE_CORE, .8) * (.6 + .5 * strength), on);
     gl_FragColor = vec4(color, 1.);
     #include <colorspace_fragment>
-    gl_FragColor = vec4(gl_FragColor.rgb * max(core, halo), core) * (1. - uRoom);
+    vec3 tube = gl_FragColor.rgb;
+    // The light of the tube on the water beside it.
+    float near = exp(-d / (vHalf * 1.7)) * smoothstep(vHalf * 9. + 2., vHalf * 3., d) * power;
+    gl_FragColor = vec4(tube * core + vec3(1., .42, .13) * near * .42 * (1. - core), core) * (1. - uRoom);
   }`;
 
 export const BEAD_VERTEX = /* glsl */ `${FLOATING}
@@ -182,26 +197,37 @@ export const BEAD_VERTEX = /* glsl */ `${FLOATING}
   varying float vRadius;
   void main() {
     gl_Position = projectionMatrix * viewMatrix * vec4(floating(position), 1.);
-    vRadius = max(${float(BEAD)} * projectionMatrix[1][1] * uScreen.y / gl_Position.w, uThin * 3.6) * (1. + .3 * uFocus[int(circuit + .5)]);
+    vRadius = max(${float(BEAD)} * projectionMatrix[1][1] * uScreen.y / gl_Position.w, uThin * 4.6) * (1. + .3 * uFocus[int(circuit + .5)]);
     gl_PointSize = 2. * vRadius + 2.;
   }`;
 
 export const BEAD_FRAGMENT = /* glsl */ `
-  uniform float uDay, uLamp, uLight, uRoom;
+  uniform float uDay, uLamp, uLight, uRoom, uSource;
   varying float vRadius;
   void main() {
     vec2 p = (gl_PointCoord - .5) * (2. * vRadius + 2.) / vRadius;
     float d = length(p), cover = smoothstep(1., 1. - 1.4 / vRadius, d), volume = .62 + .38 * sqrt(max(0., 1. - d * d)) - .25 * p.y;
-    gl_FragColor = vec4(vec3(.807, .175, .054) * volume * (.03 + .5 * uDay + .2 * uLamp + .95 * min(1., uLight * 5.)), cover * (1. - uRoom));
+    float on = min(1., uLight * 5.);
+    if (uSource > .5) {
+      gl_FragColor = vec4(vec3(1., .07, .006) * 30. * on * (1. - uRoom), cover);
+      return;
+    }
+    vec3 cold = vec3(.807, .175, .054) * volume * (.03 + .5 * uDay + .2 * uLamp);
+    vec3 hot = mix(vec3(1., .74, .5), vec3(1., .07, .006), smoothstep(.3, .9, d));
+    gl_FragColor = vec4(mix(cold, hot, on), cover * (1. - uRoom));
     #include <colorspace_fragment>
   }`;
 
-/** Light of the water on the wall, in the dark strip between the curb and the photos. */
+/** The strip of light at the foot of the wall: it climbs the dome and goes out behind the photos. */
 export const WALL_GLOW = /* glsl */ `${COMMON}
   varying vec3 vPoint;
   void main() {
-    float h = clamp((vPoint.y - ${float(WATER_Y)}) / .95, 0., 1.), a = atan(vPoint.z, vPoint.x) * 9.;
-    float thread = .9 + .2 * caustics(vec2(a * 1.3, vPoint.y * 2.));
-    gl_FragColor = vec4(WARM * thread * (1. - h) * (1. - h) * lit(9.) * .05 * (1. - .9 * uRoom), 1.);
+    float h = max(vPoint.y - ${float(CURB_Y)}, 0.), a = atan(vPoint.z, vPoint.x) * 9.;
+    float wave = .9 + .2 * caustics(vec2(a * 1.3, vPoint.y * 2.));
+    float px = fwidth(h), strip = smoothstep(.04 + px, .04 - px, h) * uStrip;
+    float wash = (exp(-h * 5.5) * .34 + exp(-h * 1.5) * .075) * smoothstep(${float(WASH)}, ${float(WASH * 0.5)}, h) * wave;
+    vec3 color = COVE * wash + COVE_CORE * strip * 1.1;
+    if (uSource > .5) color = mix(COVE, COVE_CORE, .2) * smoothstep(.13, .06, h) * 2.6 * uStrip;
+    gl_FragColor = vec4(color * lit(9.) * (1. - uRoom), 1.);
     #include <colorspace_fragment>
   }`;

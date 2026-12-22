@@ -60,6 +60,10 @@ Janela com menos de 500 px de altura e de 600 a 1095 de largura: `.foot` (açõe
 
 O dono escolheu água e pistas (spec, item 2; fonte em `_spec/entrada/chao-agua-pistas.js`). `src/dome/water.ts` é a peça, com o sombreador em `waterShaders.ts`; `circuits.ts` diz onde cada circuito fica em cada formato de janela. O desenho só continua enquanto algo se mexe: o giro lento começa 8 s depois do último toque, vai a 30 quadros por segundo e para numa foto depois de uma volta (2 min).
 
+### A luz
+
+Regra em `_spec/spec-v5.md`, item 4: só brilha o que é fonte de luz. `src/dome/glow.ts` desenha a sala de novo, pequena e só com as fontes (`onlySources`, em `stage.ts`), espalha e soma por cima. Fonte nova no sombreador usa `uSource` para se desenhar mais grossa e mais forte nessa passagem. `src/dome/halo.ts` é a luz em volta do planeta e lê a foto pelos uniforms `uTo`, `uToScale` e `uLight` de `planet.ts`. O neon do traçado é CSS, em `track.css`. Mudou a luz, refazer as fotos da sala e o `og.jpg`.
+
 ## Como adicionar um projeto novo
 
 1. Atualizar o clone do repo de benchmarks e rodar o sync no commit novo (comandos no `README.md`). Trocar o `DEFAULT_COMMIT` em `scripts/sync.mjs`.
