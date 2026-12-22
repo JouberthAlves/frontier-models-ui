@@ -53,6 +53,8 @@ export type Target =
   | { kind: 'ring'; index: number }
   | { kind: 'row'; index: number; photo?: number }
   | { kind: 'planet' }
+  /** The empty dome around the open planet: a hand on it turns the planet too. */
+  | { kind: 'dome' }
   /** A circuit on the water. */
   | { kind: 'circuit'; index: number }
   | { kind: 'plate'; index: number };
@@ -82,6 +84,8 @@ export interface Frame {
   /** Horizontal centre of the front photo. */
   frontX: number;
   planet: { x: number; y: number; size: number; alpha: number };
+  /** The open planet, for its slider: how far it was turned from its photo, in whole degrees. Radius 0 when there is none to turn. */
+  spin: { r: number; turn: number; tilt: number };
   /** Globe on screen, for its slider. Radius 0 in the still room. */
   globe: { x: number; y: number; r: number };
   /** Box around the rings, for their slider. */

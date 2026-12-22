@@ -8,8 +8,9 @@
 // rim: where the mask reaches zero, in globe radii (smaller for runs with a grey shell around the globe).
 // The captures are screenshots of each project running locally, labels and orbit lines switched off
 // with the project's own controls. They are too big for the repository, so only the result is kept.
+// The maps that make each planet turn live in the same folders: see scripts/planet-maps.mjs.
 
-import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
@@ -65,7 +66,6 @@ async function globe({ path, cx, cy, r, rim = 1.055 }) {
   return sharp(cut).flatten({ background: '#000' }).png().toBuffer();
 }
 
-rmSync(OUT, { recursive: true, force: true });
 await Promise.all(
   discs.map(async disc => {
     const out = join(OUT, disc.run);

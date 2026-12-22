@@ -56,6 +56,17 @@ O three.js fica num pedaço separado (`dome/stage.ts`), baixado durante a chapa.
 
 Janela com menos de 500 px de altura e de 600 a 1095 de largura: `.foot` (ações, aviso e console) vira uma coluna de `--side` à direita e o palco fica com o resto. O motor não sabe disso: `useStage` mede a largura do canvas e diz que console e ações têm altura 0. As consultas `@media` de tela estreita incluem esse caso.
 
+### O planeta que gira
+
+Com um autor aberto, arrastar o planeta gira o planeta (gestos na spec, item 5.1; contas e arquivos em `_spec/giro-do-planeta.md`). Parado é a foto do projeto; na mão vira um globo, desenhado no mesmo plano da foto:
+
+- `dome/spin.ts`: ângulos, atrito, limite, setas e o aceno da primeira vez. `core.spin` é lido por todos.
+- `dome/planet.ts`: qual planeta está na cúpula, o círculo da troca, quando pedir e quando soltar os mapas.
+- `dome/model.ts`: arquivos de cada planeta e números para o sombreador. `dome/planetShader.ts`: a esfera, a luz e os anéis.
+- `data/planetPoses.json` (gerado) diz a pose de cada foto. Astro sem entrada ali mostra só a foto e não gira.
+
+Os nomes `uTo`, `uToScale` e `uLight` do material do planeta são lidos de fora: não trocar.
+
 ### O chão
 
 O dono escolheu água e pistas (spec, item 2; fonte em `_spec/entrada/chao-agua-pistas.js`). `src/dome/water.ts` é a peça, com o sombreador em `waterShaders.ts`; `circuits.ts` diz onde cada circuito fica em cada formato de janela. O desenho só continua enquanto algo se mexe: o giro lento começa 8 s depois do último toque, vai a 30 quadros por segundo e para numa foto depois de uma volta (2 min).
@@ -64,7 +75,7 @@ O dono escolheu água e pistas (spec, item 2; fonte em `_spec/entrada/chao-agua-
 
 1. Atualizar o clone do repo de benchmarks e rodar o sync no commit novo (comandos no `README.md`). Trocar o `DEFAULT_COMMIT` em `scripts/sync.mjs`.
 2. Racing: o sync gera cenas, folha da volta, traçado e som. Gravação muito mais longa que a volta (modelo gravado em máquina lenta) vira uma volta montada com trechos dela (`scripts/lib/sound.mjs`). Se um print tiver contador de FPS gravado, acrescentar a caixa em `OVERLAYS`, no mesmo script.
-3. Orbitarium: capturar os cinco astros do projeto e rodar `scripts/planets.mjs` (o formato está no topo do arquivo).
+3. Orbitarium: capturar os cinco astros do projeto e rodar `scripts/planets.mjs` (o formato está no topo do arquivo). Para o planeta girar na mão, capturar também as voltas de cada astro e rodar `scripts/planet-maps.mjs`.
 4. A quantidade de anéis, gomos, fileiras e lugares do arquivo sai dos dados. Conferir a legibilidade: 7 anéis e 6 gomos foram o que se testou.
 5. Se mudou o pedido atual, atualizar o trecho em `src/data/prompts.ts`. Se há pedido com cena nova, dar nome a ela em `src/data/scenes.ts`.
 

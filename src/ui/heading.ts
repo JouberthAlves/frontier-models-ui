@@ -11,7 +11,7 @@ type I18n = ReturnType<typeof useI18n>;
 export const trackSize = ({ t, number }: I18n, game: number) =>
   t.racing.size(`${number(arenaTracks[game].len / 1000, 2)} km`, arenaTracks[game].climb);
 
-/** Title and line of the place, also used for the browser tab. `live`: there is a globe to spin. */
+/** Title and line of the place, also used for the browser tab. `live`: there is something to turn by hand. */
 export function headingOf(state: State, i18n: I18n, live: boolean): { title: string; line: string } {
   const { t, list, lang } = i18n;
   const { place, game, author, other, older, scene } = state;
@@ -36,8 +36,8 @@ export function headingOf(state: State, i18n: I18n, live: boolean): { title: str
     case 'author': {
       const { model } = orbitArena[author];
       const body = t.author.bodyNames[state.body];
-      if (other !== null) return { title: list([model, orbitArena[other].model]), line: t.author.pair(body) };
-      return { title: model, line: t.author.line(body) };
+      const [name, line, drag] = other === null ? [model, t.author.line(body), t.author.drag] : [list([model, orbitArena[other].model]), t.author.pair(body), t.author.dragPair];
+      return { title: name, line: live ? `${line} ${drag}` : line };
     }
     case 'prompts':
       return { title: t.places.prompts, line: t.prompts.line };

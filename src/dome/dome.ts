@@ -11,6 +11,7 @@ import { fractionAt, photoAt } from './lap';
 import { clamp, easeInOut, mod } from './math';
 import { createPlacement } from './placement';
 import { aimRig, createRig, settleRig, stepRig } from './rig';
+import { createSpin } from './spin';
 import type { Stage } from './stage';
 import type { Anchor, ArchiveLayout, DomeEvent, EntryPose, Frame, Layout, Target, View } from './types';
 
@@ -48,8 +49,9 @@ export function createDome({ canvas, view, layout, onEvent, onFrame }: DomeOptio
   const rig = createRig();
   rig.globe.x = rig.globe.target = view.author;
   rig.lead = view.game;
+  const spin = createSpin();
   const core: Core = {
-    view, layout, rig, shot: createShot(),
+    view, layout, rig, spin, shot: createShot(),
     rows: Array.from({ length: GAMES + 1 }, () => ({ y: 0, h: 0, w: 1, crop: 1 })),
     hand: null, hover: null, archive: null, pose: null, stirred: false, calm: calm.matches
   };
@@ -230,6 +232,8 @@ export function createDome({ canvas, view, layout, onEvent, onFrame }: DomeOptio
 
     let moving = stepTravel(dt);
     input.hold();
+    if (live && spin.ready && !moving && !core.pose && !core.hand && !core.calm) spin.nudge();
+    if (spin.step(dt, core.calm)) moving = true;
     if (follow && !core.hand) {
       const ahead = photoAt(arenaTracks[core.view.game].u, follow()) - rig.lap.x;
       rig.lap.target = rig.lap.x + mod(ahead + PHOTOS / 2, PHOTOS) - PHOTOS / 2;
@@ -366,6 +370,12 @@ export function createDome({ canvas, view, layout, onEvent, onFrame }: DomeOptio
       touched();
       rig.lap.target = Math.round(rig.lap.target) + photos;
       seek();
+    },
+    /** Turns the open planet by some degrees, to the right and with its north to the viewer (arrow keys). Nothing: back to its photo. */
+    turnPlanet(turn?: number, tilt = 0) {
+      if (turn === undefined) spin.sendHome();
+      else spin.send(turn, tilt);
+      touched();
     },
     turnToZone(next: number) {
       const middle = (next + 0.5) * PHOTOS_PER_ZONE;

@@ -74,7 +74,7 @@ próprio. `Esc` volta um nível. Enquadramento de cada lugar: função `enquadra
 | Corrida | fileiras maiores; a pista do jogo eleito no alto, cheia com uma foto do jogo, as outras em linha fina; nome da pista, extensão, subida | apontar fileira ou anel elege; os 4 trechos pulam na volta |
 | Jogo aberto | a fileira cresce e a foto da frente fica grande e nítida | Jogar, Código, O que foi pedido, Ouvir a volta, Cenas, Comparar com… |
 | Orbitarium | planeta maior, lista de autores | girar troca; clicar abre |
-| Autor aberto | planeta enorme; escolher Terra, Lua, Marte, Júpiter, Saturno | Abrir, Código, O que foi pedido, Comparar com… (metade e metade) |
+| Autor aberto | planeta enorme; escolher Terra, Lua, Marte, Júpiter, Saturno | arrastar gira o planeta (item 5.1); Abrir, Código, O que foi pedido, Comparar com… (metade e metade) |
 | Pedidos | trecho do pedido projetado em letra grande; original em inglês | palavras marcadas levam ao lugar (item 3.2); ler inteiro no GitHub |
 | Arquivo | luz da sala acesa, todos os projetos, antigos menores, lugar vazio para os próximos | abrir, jogar ou ver código |
 
@@ -120,6 +120,8 @@ Cada coisa na cena:
   acende). As fotos já estão alinhadas por trecho: 10 por trecho, 4 trechos.
 - **Planeta:** `public/planets/<runId>/<corpo>-{1024,512}.webp`, disco centrado; Saturno com anéis em
   imagem de 1280 × 1068 (`saturn-{1280,640}.webp`), céu preto. Troca de autor por círculo que cresce (450 ms, do esqueleto).
+  Com o autor aberto, a mão troca a foto por um globo de verdade: mapa da superfície × luz + brilho, tirados do próprio
+  projeto. O mapa gira, a luz fica na tela. Contas e arquivos em `_spec/giro-do-planeta.md`.
 - **Luz:** quente vinda do globo, mais um resto frio para a borda da maquete não sumir. Sem mapa de
   sombra, sem pós-processamento, sem bloom. Facho quase invisível (≤ .05).
 
@@ -137,16 +139,44 @@ Dialog não é usado. Nada de `<select>` cru.
 | Foco | contorno entra em 100 ms |
 | Troca de lugar | câmera 700 a 950 ms (esqueleto) |
 | Globo e anéis | seguem a mão 1:1, inércia por mola crítica, encaixe na peça |
+| Planeta do autor aberto | segue a mão 1:1 nos dois sentidos, inércia com atrito (item 5.1) |
 | Ociosidade | 8 s parado: os anéis andam devagar, o globo troca a cada 7 s no início |
 
 Mão no celular: arrastar na horizontal gira; a página não rola (tela única). Alvo mínimo 44 × 44 px (exceções: nomes das fileiras no desktop, que têm a altura da fileira, e palavras sublinhadas no meio do texto do pedido),
 inclusive as fileiras fechadas (a área de toque passa da altura desenhada). `touch-action` só nas peças.
+
+### 5.1 Girar o planeta aberto
+
+Só no lugar "Autor aberto" e só com 3D. Fora dele, e na sala parada, nada muda.
+
+| Gesto | O que acontece |
+|---|---|
+| Arrastar o planeta, ou a cúpula vazia em volta | gira o planeta, 1:1 no centro do disco: o ponto pego segue o dedo. Para os lados sem limite; para cima e para baixo até 65°, mais pesado nos últimos 15°. Nunca troca de autor |
+| Soltar em movimento | continua com atrito `exp(-3 t)`, até 6 rad/s. Se a mão parou antes de soltar, fica onde está |
+| Segurar um planeta que ainda gira | para |
+| Toque ou clique sem arrastar | nada. Para sair: botão de voltar ou `Esc` |
+| Arrastar o globo da maquete | troca de autor, como antes |
+| Setas (alça invisível sobre o disco) | ← → giram 15°, ↑ ↓ inclinam 15°, `Home` volta à foto |
+
+- Outro autor, outro astro ou sair do lugar começa de novo no 0. No círculo da troca o planeta antigo fica no ângulo dele.
+- Comparando, as duas metades giram juntas, cada uma com o seu mapa e a sua pose.
+- Parado no 0 aparece a foto, que é mais nítida. A mão troca para o globo em 0,2 s, com a foto já girando junto (senão
+  apareceria tudo dobrado); de volta ao 0, a foto volta.
+- O ar em volta do globo e o céu com estrelas não giram: continuam vindo da foto também com o globo à mostra, para nada saltar
+  na troca. O céu que estava atrás dos anéis de Saturno é completado com a cor do que aparece logo fora deles.
+- Arrastar antes de o mapa chegar conta: ele entra já no ângulo certo. Mapa que falha deixa a foto, sem aviso, e o arrasto não faz nada.
+- Na primeira vez da sessão em que dá para girar, o planeta se mexe sozinho uma vez (10° e volta, 1,2 s).
+- Movimento reduzido: sem inércia, sem o aceno, setas sem deslize.
 
 ## 6. Desempenho e sala sem 3D
 
 - `src/dome/` é um pedaço separado do pacote, baixado durante a chapa. DPR até 1,5 no desktop e 1 no
   toque; 30 quadros no toque quando nada se move sob o dedo; sem quadro novo quando nada muda;
   pausa fora da aba. Vigia: 5 quadros acima de 120 ms baixam o DPR para 1; mais 5 vão para a sala parada.
+- Mapas do planeta: pedidos com o autor aberto, 150 ms depois de o planeta parar de trocar, e só os do que está aberto; saem da
+  placa ao fechar. Cada astro baixa de 60 a 560 KB no desktop. Na placa: mapa de 2048 × 1024, 11 MB com as versões menores (celular:
+  1024 × 512, 3 MB); luz, menos de 1 MB; relevo, onde há, 6 MB; anéis, menos de 1 MB. Parado no 0 é a foto: mesmo custo de antes e
+  nenhum quadro novo. Os cálculos do globo só rodam com ele à mostra.
 - Textura só entra na placa durante a chapa (`renderer.initTexture`), para a descida não engasgar.
 - `webglcontextlost` leva à sala parada; `restored` volta.
 - **Sala parada** (sem placa, sem WebGL2, contexto perdido): foto da sala (desktop e celular) e o mesmo

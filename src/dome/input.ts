@@ -19,7 +19,7 @@ interface InputOptions {
   /** Asks for a frame and keeps the water moving for a while. */
   wake: () => void;
   /** The hand let go of an axis: the camera, which waited for it, may travel. */
-  released: (axis: Spring) => void;
+  released: (axis: Spring | null) => void;
 }
 
 type Hit = Pick<Hand, 'target' | 'unitsAt' | 'along' | 'side'>;
@@ -30,7 +30,7 @@ const FINGER = 22;
 
 /** Everything a pointer does on the canvas: take, turn 1:1, throw, click and point. */
 export function createInput({ canvas, core, stage, emit, touch, wake, released }: InputOptions) {
-  const { rig } = core;
+  const { rig, spin } = core;
   let electing = 0;
   const pointer: Pointer = { x: 0, y: 0, touch: false, over: false };
 
@@ -74,6 +74,9 @@ export function createInput({ canvas, core, stage, emit, touch, wake, released }
     return view.place === 'archive' ? null : rowAt(x, y, finger);
   }
 
+  /** Around the open planet the empty dome turns it too. */
+  const around = (): Hit | null => (core.view.place === 'author' ? { target: { kind: 'dome' }, unitsAt: () => 0, along: 0, side: 0 } : null);
+
   /** The water comes after everything that stands in front of it. */
   function circuitAt(room: Stage, x: number, y: number, click: boolean) {
     const near = room.touchWater(x, y, click);
@@ -81,7 +84,8 @@ export function createInput({ canvas, core, stage, emit, touch, wake, released }
   }
 
   const onScenes = (target: Target) => core.view.scene !== null && target.kind === 'row' && (target.index === core.view.game || target.index === core.view.other);
-  function axisOf(target: Target): Spring {
+  function axisOf(target: Target): Spring | null {
+    if (target.kind === 'dome' || (target.kind === 'planet' && core.view.place === 'author')) return null;
     if (target.kind === 'wedge' || target.kind === 'planet') return rig.globe;
     return onScenes(target) ? rig.scene : rig.lap;
   }
@@ -98,18 +102,21 @@ export function createInput({ canvas, core, stage, emit, touch, wake, released }
     const { offsetX: x, offsetY: y } = event;
     const finger = event.pointerType !== 'mouse';
     Object.assign(pointer, { x, y, touch: finger, over: true });
-    const hit = hitAt(room, x, y, finger);
+    let hit = hitAt(room, x, y, finger);
     if (!hit) {
       const near = circuitAt(room, x, y, true);
       core.hover = near?.target ?? null;
       if (near?.lit) press = { pointer: event.pointerId, game: near.target.index, x, y };
-      return;
+      if (!near) hit = around();
+      if (!hit) return;
     }
     const axis = axisOf(hit.target);
-    core.hand = { ...hit, pointer: event.pointerId, touch: finger, axis, held: 0, startX: x, x, time: event.timeStamp, speed: 0, moved: false };
+    core.hand = { ...hit, pointer: event.pointerId, touch: finger, axis, held: 0, startX: x, startY: y, x, y, time: event.timeStamp, speed: 0, moved: false };
     if (axis === rig.lap && 'index' in hit.target) rig.lead = hit.target.index;
-    axis.v = 0;
-    axis.target = axis.x;
+    if (axis) {
+      axis.v = 0;
+      axis.target = axis.x;
+    } else spin.hold();
     core.hover = hit.target;
     canvas.setPointerCapture(event.pointerId);
     wake();
@@ -118,7 +125,7 @@ export function createInput({ canvas, core, stage, emit, touch, wake, released }
   /** Turns the axis so the point that was taken stays under the hand, also while the room changes around it. */
   function hold() {
     const { hand } = core;
-    if (hand?.moved) hand.axis.x = hand.axis.target = hand.held + hand.unitsAt(hand.x);
+    if (hand?.moved && hand.axis) hand.axis.x = hand.axis.target = hand.held + hand.unitsAt(hand.x);
   }
 
   // Turning the rings makes the room a race, turning the globe makes it space.
@@ -137,16 +144,25 @@ export function createInput({ canvas, core, stage, emit, touch, wake, released }
     const { offsetX: x, offsetY: y } = event;
     const { hand, layout } = core;
     if (hand && event.pointerId === hand.pointer) {
-      if (!hand.moved && Math.abs(x - hand.startX) < DRAG_START) return;
+      const { axis } = hand;
       if (!hand.moved) {
-        hand.x = x;
-        hand.held = hand.axis.x - hand.unitsAt(x);
+        const [dx, dy] = [x - hand.startX, axis ? 0 : y - hand.startY];
+        const start = DRAG_START / Math.hypot(dx, dy);
+        if (start > 1) return;
+        if (axis) {
+          hand.x = x;
+          hand.held = axis.x - hand.unitsAt(x);
+        } else {
+          hand.x += dx * start;
+          hand.y += dy * start;
+        }
         startDrag(hand);
       }
       const seconds = Math.max(1, event.timeStamp - hand.time) / 1000;
-      hand.speed = mix(hand.speed, (hand.unitsAt(x) - hand.unitsAt(hand.x)) / seconds, 0.35);
+      if (axis) hand.speed = mix(hand.speed, (hand.unitsAt(x) - hand.unitsAt(hand.x)) / seconds, 0.35);
+      else if (core.view.place === 'author') spin.drag(x - hand.x, y - hand.y, seconds);
       hand.x = pointer.x = x;
-      pointer.y = y;
+      hand.y = pointer.y = y;
       hold();
       hand.time = event.timeStamp;
       touch();
@@ -159,7 +175,7 @@ export function createInput({ canvas, core, stage, emit, touch, wake, released }
       rig.peekY.target = (0.5 - y / layout.height) * 0.08;
     }
     Object.assign(pointer, { x, y, touch: false, over: true });
-    const target = (core.hover = hitAt(room, x, y, false)?.target ?? circuitAt(room, x, y, false)?.target ?? null);
+    const target = (core.hover = hitAt(room, x, y, false)?.target ?? circuitAt(room, x, y, false)?.target ?? around()?.target ?? null);
     // Pointing at a row or a ring already changes the circuit; the short pause avoids flicker on the way.
     window.clearTimeout(electing);
     if (core.view.place === 'racing' && (target?.kind === 'row' || target?.kind === 'ring') && target.index !== core.view.game) {
@@ -170,15 +186,16 @@ export function createInput({ canvas, core, stage, emit, touch, wake, released }
   }
 
   function showCursor() {
-    const kind = core.hover?.kind;
-    canvas.style.cursor = !kind ? '' : kind === 'planet' || kind === 'row' || kind === 'circuit' ? 'pointer' : 'grab';
+    const { hover } = core;
+    const pressed = hover?.kind === 'row' || hover?.kind === 'circuit' || (hover?.kind === 'planet' && axisOf(hover));
+    canvas.style.cursor = !hover ? '' : pressed ? 'pointer' : 'grab';
   }
 
   /** The room moved under a mouse that did not: its label names what is there now. */
   function pointAgain() {
     const room = stage();
     if (!room || core.hand || !pointer.over || pointer.touch || core.hover?.kind === 'circuit') return;
-    core.hover = hitAt(room, pointer.x, pointer.y, false)?.target ?? null;
+    core.hover = (hitAt(room, pointer.x, pointer.y, false) ?? around())?.target ?? null;
     showCursor();
   }
 
@@ -187,11 +204,14 @@ export function createInput({ canvas, core, stage, emit, touch, wake, released }
     if (!hand || event.pointerId !== hand.pointer) return;
     core.hand = null;
     const { axis } = hand;
-    if (hand.moved) {
-      emit({ type: 'drag', on: false });
-      // The hand stopped before letting go: no throw. Otherwise the spring lands on the piece the throw would reach.
+    if (hand.moved) emit({ type: 'drag', on: false });
+    // The hand stopped before letting go: no throw.
+    const thrown = !core.calm && event.timeStamp - hand.time <= 80;
+    if (!axis) spin.release(thrown && valid); // A tap does nothing: a hand that turns the planet would close it by accident.
+    else if (hand.moved) {
+      // The spring lands on the piece the throw would reach.
       const top = axis === rig.lap ? 60 : 9;
-      const speed = core.calm || event.timeStamp - hand.time > 80 ? 0 : clamp(hand.speed, -top, top);
+      const speed = thrown ? clamp(hand.speed, -top, top) : 0;
       axis.target = Math.round(axis.x + speed / axis.speed);
       axis.v = speed;
       if (axis === rig.scene && core.view.scene !== null) showScene(axis.target);
@@ -213,7 +233,7 @@ export function createInput({ canvas, core, stage, emit, touch, wake, released }
 
   function click({ target, along }: Hand) {
     const { place, game } = core.view;
-    if (target.kind === 'planet') emit(place === 'author' ? { type: 'go', place: 'orbitarium' } : { type: 'open-author', author: authorInFront(rig) });
+    if (target.kind === 'planet') emit({ type: 'open-author', author: authorInFront(rig) });
     else if (target.kind === 'wedge') {
       if (target.index === authorInFront(rig)) {
         if (place !== 'author') emit({ type: 'open-author', author: target.index });

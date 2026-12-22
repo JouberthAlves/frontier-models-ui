@@ -2,15 +2,17 @@ import { DataTexture, SRGBColorSpace, Texture, type WebGLRenderer } from 'three'
 import { forgetImage, loadImage } from '../lib/images';
 import { mix } from './math';
 
-/** Pictures that leave the GPU together: first screen (never), fixed scenes, other planets, large lap photos, archive. */
-export type PictureGroup = 'first' | 'scene' | 'body' | 'lap' | 'thumb';
+/** Pictures that leave the GPU together: first screen (never), fixed scenes, other planets, maps of the open planets, large lap photos, archive. */
+export type PictureGroup = 'first' | 'scene' | 'body' | 'map' | 'lap' | 'thumb';
 
 export interface Picture {
   /** Black until the file arrives. */
   texture: Texture;
   /** The file arrived, or will never come. */
   ready: boolean;
-  /** 0 → 1: a late picture fades in instead of popping. */
+  /** It did not come. It may still, later. */
+  lost: boolean;
+  /** 0 → 1: a late picture fades in instead of popping. Stays at 0 when the file never comes. */
   shown: number;
   group: PictureGroup;
 }
@@ -20,37 +22,44 @@ const FADE = 0.4;
 const RETRIES = 3;
 const RETRY = 8000;
 
+function photo(image: HTMLImageElement): Texture {
+  const texture = new Texture(image);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
 export function createPictures(renderer: WebGLRenderer, wake: () => void) {
   const black = new DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
   black.needsUpdate = true;
   const pictures = new Map<string, Picture>();
   let disposed = false;
 
-  async function load(src: string, picture: Picture, tried = 0) {
+  async function load(src: string, picture: Picture, make: typeof photo, tried = 0) {
     const image = await loadImage(src);
     if (disposed || pictures.get(src) !== picture) return;
     if (image) {
-      const texture = new Texture(image);
-      texture.colorSpace = SRGBColorSpace;
-      texture.anisotropy = 4;
+      const texture = make(image);
       texture.needsUpdate = true;
       renderer.initTexture(texture);
       picture.texture = texture;
     } else if (tried < RETRIES) {
       forgetImage(src);
-      window.setTimeout(() => !disposed && pictures.get(src) === picture && load(src, picture, tried + 1), RETRY * 2 ** tried);
+      window.setTimeout(() => !disposed && pictures.get(src) === picture && load(src, picture, make, tried + 1), RETRY * 2 ** tried);
     }
+    picture.lost = !image;
     picture.ready = true;
     wake();
   }
 
   return {
-    get(src: string, group: PictureGroup): Picture {
+    /** `make`: what the GPU gets, when it is not a photo. */
+    get(src: string, group: PictureGroup, make = photo): Picture {
       let picture = pictures.get(src);
       if (!picture) {
-        picture = { texture: black, ready: false, shown: 0, group };
+        picture = { texture: black, ready: false, lost: false, shown: 0, group };
         pictures.set(src, picture);
-        void load(src, picture);
+        void load(src, picture, make);
       }
       return picture;
     },

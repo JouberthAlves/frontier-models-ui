@@ -2,7 +2,7 @@ import { curveY } from './band';
 import type { Core } from './core';
 import { focalOf } from './framing';
 import { NARROW, PHOTOS, RIM, TRACK_ASPECT } from './geometry';
-import { mod } from './math';
+import { mod, RAD } from './math';
 import { authorInFront } from './rig';
 import type { Stage } from './stage';
 import type { Frame, Tip } from './types';
@@ -17,12 +17,13 @@ export interface Pointer {
 
 /** Works out where the HTML goes on this frame. Always the same object, so nothing is allocated. */
 export function createPlacement(core: Core, pointer: Pointer) {
-  const { rig, rows } = core;
+  const { rig, rows, spin } = core;
   const tip: Tip = { kind: 'game', index: 0, x: 0, y: 0, touch: false };
   const frame: Frame = {
     rows: rows.map(() => ({ x: 0, y: 0, h: 0, top: 0 })),
     frontX: 0,
     planet: { x: 0, y: 0, size: 0, alpha: 0 },
+    spin: { r: 0, turn: 0, tilt: 0 },
     globe: { x: 0, y: 0, r: 0 },
     rings: { x: 0, y: 0, w: 0, h: 0 },
     track: { x: 0, y: 0, w: 0, alpha: 0 },
@@ -46,8 +47,7 @@ export function createPlacement(core: Core, pointer: Pointer) {
       case 'wedge':
         return say('author', dragged ? authorInFront(rig) : target.index);
       case 'planet':
-        if (dragged) return say('author', authorInFront(rig));
-        return view.place === 'author' ? null : say('planet', authorInFront(rig));
+        return hand && !hand.axis || view.place === 'author' ? null : say(dragged ? 'author' : 'planet', authorInFront(rig));
       case 'circuit':
         return say('game', target.index);
       case 'ring':
@@ -80,6 +80,9 @@ export function createPlacement(core: Core, pointer: Pointer) {
     frame.planet.y = shot.planetY;
     frame.planet.size = shot.planetSize;
     frame.planet.alpha = shot.planetAlpha;
+    frame.spin.r = stage && view.place === 'author' ? shot.planetSize / 2 : 0;
+    frame.spin.turn = mod(Math.round(spin.turn.x / RAD) + 179, 360) - 179;
+    frame.spin.tilt = Math.round(spin.tilt.x / RAD);
     frame.globe.r = 0;
     if (stage) {
       const { globe } = stage;
