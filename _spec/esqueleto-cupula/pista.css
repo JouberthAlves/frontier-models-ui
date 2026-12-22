@@ -1,0 +1,11 @@
+.pista-real{display:block;width:100%;height:auto;aspect-ratio:1380/1190;overflow:visible;--tinta:#1c1f22;--sol:#f2a03d}
+.pista-real image{animation:pista-chega .4s ease-out both}
+.pista-real .finas path{fill:none;stroke:var(--tinta);stroke-width:1.3;vector-effect:non-scaling-stroke;opacity:.42;transition:opacity .16s}
+.pista-real .finas .perto{stroke-width:3;opacity:1}
+.pista-real .finas .escolhida{opacity:0}
+.pista-real .contorno{fill:none;stroke:var(--tinta);stroke-width:12;stroke-linejoin:round}
+.pista-real .rastro{fill:none;stroke:var(--sol);stroke-width:12;stroke-linecap:round;stroke-linejoin:round}
+.pista-real .ponto{fill:var(--sol);stroke:var(--tinta);stroke-width:8}
+.pista-real .toques path{fill:none;stroke:transparent;stroke-width:40;pointer-events:stroke;cursor:pointer}
+@keyframes pista-chega{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.pista-real image{animation:none}}

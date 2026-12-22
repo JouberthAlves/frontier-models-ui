@@ -1,21 +1,35 @@
 #!/usr/bin/env node
-// Sync script: reads the Frontier Models fork READ-ONLY (git show / git ls-tree at a pinned
-// commit) and writes src/data/archive.json + public/scenes/<runId>/s<N>-{640,1600}.webp.
+// Sync script: reads the Frontier Models archive READ-ONLY (git show / git ls-tree at a pinned
+// commit) and writes everything the dome shows about the runs:
+//   src/data/archive.json                     runs, prompts, links
+//   src/data/tracks.json                      the real circuits, in one format (scripts/lib/track.mjs)
+//   public/scenes/<runId>/s<N>-{640,1600}.webp  fixed scenes S1–S15
+//   public/laps/<runId>-{2400,1200}.webp      40 chase-camera photos of the lap (5 × 8), lined up by zone
+//   public/laps/<runId>/<0–39>.webp          the same 40 photos, large, for the open game
+//   public/audio/<runId>.mp3                  sound of one lap (needs ffmpeg)
+//   public/thumbs/<runId>.webp                S1 of the runs outside the current arena
 //
-// Usage: npm run sync -- --fork ../Frontiers-Models --commit 2405490
-// Nothing is ever written inside the fork.
+// Usage: npm run sync -- --fork ../Frontiers-Models --commit fb069d3 [--only laps,audio,scenes,thumbs]
+// Nothing is ever written inside the archive clone.
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync, statSync, readdirSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, statSync, readdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import { writeLapSound } from './lib/sound.mjs';
+import { photoStops, readTrack } from './lib/track.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_FORK = '../Frontiers-Models';
-const DEFAULT_COMMIT = '2405490041d6819e29e871f9bc82a422a25099f5';
-const REPO = 'JouberthAlves/Frontiers-Models';
-const MAX_BUFFER = 64 * 1024 * 1024;
+const DEFAULT_COMMIT = 'fb069d336b6e2867b82f63c437d40250ba75adf2';
+// Links point at the archive itself: the fork can lag behind and would leave broken "Code" links.
+const REPO = 'bielxdh3/Frontiers-Models';
+const MAX_BUFFER = 256 * 1024 * 1024;
+// S1–S12 exist since V3.4; night (S13, S14) and cockpit (S15) were only asked from V3.5 on.
+const REQUIRED_SCENES = 12;
+const LAST_SCENE = 15;
 
 const BENCHMARKS = {
   racing: { folder: 'benchmarks/racing' },
@@ -37,6 +51,8 @@ function parseArgs(argv) {
 
 const args = parseArgs(process.argv.slice(2));
 const fork = resolve(ROOT, args.fork ?? DEFAULT_FORK);
+const only = args.only ? new Set(args.only.split(',')) : null;
+const wants = part => !only || only.has(part);
 
 /* ---------- git helpers (read-only) ---------- */
 function git(gitArgs, options = {}) {
@@ -96,6 +112,7 @@ function racingCategory(json, id) {
   if ((json.current_arena ?? []).includes(id)) return 'current';
   if ((json.legacy_runs ?? []).includes(id)) return 'legacy';
   if ((json.non_frontier_runs ?? []).includes(id)) return 'non-frontier';
+  if ((json.superseded_runs ?? []).includes(id)) return 'outdated';
   throw new Error(`racing run "${id}" has no category`);
 }
 
@@ -162,10 +179,10 @@ async function buildScenes(runs) {
       return !rest.includes('/') || rest.startsWith('screenshots/');
     });
     run.scenes = [];
-    for (let n = 1; n <= 12; n += 1) {
+    for (let n = 1; n <= LAST_SCENE; n += 1) {
       const file = pickScene(files, n);
-      if (!file) missing.push(`${run.id} S${n}`);
-      else jobs.push({ run, n, file });
+      if (file) jobs.push({ run, n, file });
+      else if (n <= REQUIRED_SCENES) missing.push(`${run.id} S${n}`);
     }
   }
 
@@ -233,6 +250,108 @@ async function hideOverlay(runId, input) {
   return sharp(input).composite([{ input: patch, left: region.left, top: region.top }]).png().toBuffer();
 }
 
+/* ---------- laps, circuits and sound ---------- */
+const COLS = 5;
+const CELL = { w: 480, h: 270 };
+const verification = run => `${BENCHMARKS.racing.folder}/runs/${run.id}/source/verification`;
+
+function readCircuits(runs) {
+  const tracks = {};
+  for (const run of runs) {
+    const track = readTrack(run.id, show(`${BENCHMARKS.racing.folder}/runs/${run.id}/source/track.json`));
+    tracks[run.id] = track;
+    console.log(`track  ${run.id}: ${track.name}, ${track.len} m, zones ${track.zones.join(' ')}`);
+  }
+  return tracks;
+}
+
+/** Sweep photos of a run: [{ file, m }]. Names are metres, except in runs that number the 25 m stops. */
+function sweepOf(run, len) {
+  const files = lsTree(`${verification(run)}/sweep`).filter(f => /\.(png|jpe?g)$/i.test(f) && !/\/low[-_]/i.test(f));
+  const shots = files.map(file => ({ file, m: Number(/(\d+)m?\.\w+$/.exec(file)?.[1]) }));
+  const last = Math.max(...shots.map(s => s.m));
+  const step = last < len / 10 ? 25 : 1;
+  return shots.map(s => ({ ...s, m: s.m * step }));
+}
+
+async function buildLaps(runs, tracks) {
+  const out = join(ROOT, 'public', 'laps');
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  for (const run of runs) {
+    const track = tracks[run.id];
+    const shots = sweepOf(run, track.len);
+    if (!shots.length) throw new Error(`${run.id}: no sweep photos`);
+    const away = (a, b) => Math.min(Math.abs(a - b), track.len - Math.abs(a - b));
+    const picks = photoStops(track).map(u => shots.reduce((a, b) => (away(b.m, u * track.len) < away(a.m, u * track.len) ? b : a)));
+    track.u = picks.map(p => Math.round((p.m / track.len) * 1e4) / 1e4);
+    const cells = [];
+    mkdirSync(join(out, run.id));
+    for (const [i, pick] of picks.entries()) {
+      const photo = show(pick.file, true);
+      await sharp(photo).resize(1120, 630, { fit: 'cover' }).webp({ quality: 66 }).toFile(join(out, run.id, `${i}.webp`));
+      cells.push({
+        input: await sharp(photo).resize(CELL.w, CELL.h, { fit: 'cover' }).toBuffer(),
+        left: (i % COLS) * CELL.w,
+        top: Math.floor(i / COLS) * CELL.h
+      });
+    }
+    const sheet = await sharp({ create: { width: COLS * CELL.w, height: (picks.length / COLS) * CELL.h, channels: 3, background: '#000' } })
+      .composite(cells)
+      .png()
+      .toBuffer();
+    await sharp(sheet).webp({ quality: 66 }).toFile(join(out, `${run.id}-2400.webp`));
+    await sharp(sheet).resize({ width: 1200 }).webp({ quality: 62 }).toFile(join(out, `${run.id}-1200.webp`));
+    console.log(`lap    ${run.id}: ${picks.length} photos`);
+  }
+}
+
+const isPointer = buffer => buffer.length < 400 && buffer.toString('utf8').startsWith('version https://git-lfs');
+
+/** Time of the lap in the game, when the run logged it with the recording. */
+function lapSeconds(run) {
+  const log = `${verification(run)}/logs/media.json`;
+  return exists(log) ? JSON.parse(show(log)).capture?.player?.raceTime : undefined;
+}
+
+/** One lap of sound per run. The WAV can be a Git LFS pointer: then the lap video's sound track is used. */
+function buildAudio(runs) {
+  const out = join(ROOT, 'public', 'audio');
+  const tmp = mkdtempSync(join(tmpdir(), 'fm-audio-'));
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  for (const run of runs) {
+    const source = ['audio-volta.wav', 'volta.webm']
+      .map(name => `${verification(run)}/${name}`)
+      .filter(exists)
+      .map(path => ({ path, data: show(path, true) }))
+      .find(({ data }) => !isPointer(data));
+    run.audio = Boolean(source);
+    if (!source) {
+      console.log(`audio  ${run.id}: none`);
+      continue;
+    }
+    const input = join(tmp, `${run.id}.${source.path.split('.').pop()}`);
+    writeFileSync(input, source.data);
+    const pieces = writeLapSound(input, join(out, `${run.id}.mp3`), lapSeconds(run));
+    console.log(`audio  ${run.id}${pieces ? ': recorded slowly, one lap made of pieces of it' : ''}`);
+  }
+  rmSync(tmp, { recursive: true, force: true });
+}
+
+async function buildThumbs(runs) {
+  const out = join(ROOT, 'public', 'thumbs');
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(out, { recursive: true });
+  for (const run of runs) {
+    const base = `${verification(run)}`;
+    const file = pickScene(lsTree(base), 1);
+    run.thumb = Boolean(file);
+    if (file) await sharp(await hideOverlay(run.id, show(file, true))).resize(320, 180, { fit: 'cover' }).webp({ quality: 70 }).toFile(join(out, `${run.id}.webp`));
+  }
+  console.log(`thumbs ${runs.filter(r => r.thumb).length} of ${runs.length}`);
+}
+
 function dirSize(dir) {
   let total = 0;
   let count = 0;
@@ -242,7 +361,7 @@ function dirSize(dir) {
       const sub = dirSize(full);
       total += sub.total;
       count += sub.count;
-    } else if (entry.name.endsWith('.webp')) {
+    } else if (/\.(webp|mp3)$/.test(entry.name)) {
       total += statSync(full).size;
       count += 1;
     }
@@ -271,10 +390,29 @@ async function main() {
   if (!orbitCurrent.length) throw new Error('no current orbitarium runs');
   console.log(`racing ${racingCurrent.length} current · orbitarium ${orbitCurrent.length} current`);
 
-  await buildScenes(racingCurrent);
-  const sceneCount = racingCurrent.reduce((sum, run) => sum + run.scenes.length, 0);
-  const expectedScenes = racingCurrent.length * 12;
-  if (sceneCount !== expectedScenes) throw new Error(`expected ${expectedScenes} scenes, got ${sceneCount}`);
+  // With --only, the parts left out keep what the last full sync wrote.
+  const outFile = join(ROOT, 'src', 'data', 'archive.json');
+  const tracksFile = join(ROOT, 'src', 'data', 'tracks.json');
+  const before = only ? JSON.parse(readFileSync(outFile, 'utf8')) : null;
+  const keep = field => run => {
+    const old = before?.runs.find(r => r.key === run.key);
+    if (old?.[field] !== undefined) run[field] = old[field];
+  };
+
+  if (wants('scenes')) await buildScenes(racingCurrent);
+  else racingCurrent.forEach(keep('scenes'));
+
+  const tracks = readCircuits(racingCurrent);
+  if (wants('laps')) await buildLaps(racingCurrent, tracks);
+  else {
+    const old = JSON.parse(readFileSync(tracksFile, 'utf8'));
+    for (const id in tracks) tracks[id].u = old[id].u;
+  }
+  if (wants('audio')) buildAudio(racingCurrent);
+  else racingCurrent.forEach(keep('audio'));
+  const others = racingRuns.filter(run => run.category !== 'current');
+  if (wants('thumbs')) await buildThumbs(others);
+  else others.forEach(keep('thumb'));
 
   const archive = {
     repo: REPO,
@@ -294,15 +432,17 @@ async function main() {
     runs: [...racingRuns, ...orbitRuns]
   };
 
-  const outFile = join(ROOT, 'src', 'data', 'archive.json');
   mkdirSync(dirname(outFile), { recursive: true });
   writeFileSync(outFile, `${JSON.stringify(archive, null, 2)}\n`, 'utf8');
+  const rows = Object.entries(tracks).map(([id, track]) => `${JSON.stringify(id)}: ${JSON.stringify(track)}`);
+  writeFileSync(tracksFile, `{\n${rows.join(',\n')}\n}\n`, 'utf8');
 
-  const webp = dirSize(join(ROOT, 'public', 'scenes'));
-  const mb = (webp.total / 1024 / 1024).toFixed(2);
+  for (const dir of ['scenes', 'laps', 'audio', 'thumbs']) {
+    const { total, count } = dirSize(join(ROOT, 'public', dir));
+    console.log(`${dir.padEnd(7)} ${count} files, ${(total / 1024 / 1024).toFixed(2)} MB`);
+  }
   console.log(`racing  ${racingRuns.length} runs (${racingCurrent.length} current)`);
   console.log(`orbit   ${orbitRuns.length} runs (${orbitCurrent.length} current)`);
-  console.log(`scenes  ${sceneCount} scenes, ${webp.count} webp files, ${mb} MB`);
   console.log(`wrote   ${relative(ROOT, outFile)}`);
 }
 

@@ -1,149 +1,95 @@
 export const pt = {
   meta: {
-    title: 'Frontier Models · Racing e Orbitarium',
+    title: 'Frontier Models: jogos de corrida e sistemas solares feitos por IA',
     description:
-      'Compare lado a lado os jogos de corrida e os sistemas solares que modelos de IA de fronteira construíram a partir dos mesmos prompts.'
+      'Jogos de corrida e sistemas solares interativos que modelos de IA fizeram a partir de dois pedidos. Abra, jogue e compare cada projeto.'
   },
-  nav: {
-    skip: 'Pular para o conteúdo',
-    home: 'Frontier Models, início',
-    sections: 'Seções',
-    racing: 'Corrida',
-    orbitarium: 'Orbitarium',
-    prompts: 'Prompts',
-    archive: 'Arquivo',
-    language: 'Idioma'
-  },
-  hero: {
-    lede: (projects: number) => `Os mesmos prompts. ${projects} projetos completos. Compare cena por cena.`,
-    stats: ['benchmarks', 'projetos atuais', 'cenas por corrida'],
-    primary: 'Comparar corridas',
-    secondary: 'Explorar o Orbitarium'
-  },
-  compare: {
-    region: 'Barra de comparação',
-    label: 'Comparar:',
-    remove: (model: string) => `Remover ${model}`,
-    add: '+ modelo',
-    addLabel: 'Adicionar modelo à comparação',
-    listLabel: 'Modelos do Racing',
-    chosen: 'na comparação',
-    view: 'Ver lado a lado',
-    viewShort: 'Comparar'
-  },
-  racing: {
-    eyebrow: 'Benchmark 002',
-    title: 'Racing-bench V3.4 / V3.5',
-    intro:
-      'Cada modelo recebeu o prompt de corrida com 14 imagens de referência (V3.4 no Opus 5.5 e no Gemini 4 Hydrogen; a revisão V3.4.1 no GPT-6.2 Astra e no Fable 5.2; a V3.5 no GPT-6.2 Sol e no Gemini 4 Neon) e entregou um jogo de corrida 3D completo: um circuito costeiro com 5 oponentes de IA.',
-    scenes: 'Cenas',
-    stage: (scene: string) => `Comparação da cena ${scene}`,
-    play: 'Jogar',
-    code: 'Código',
-    deleted: 'Excluído',
-    enlarge: (alt: string) => `Ampliar: ${alt}`,
-    games: (count: number) => `Os ${count} jogos`,
-    prompt: 'Prompt V3.4',
-    compareAdd: 'Comparar',
-    compareIn: 'Na comparação',
-    compareFull: 'Limite de 3',
-    compareAddLabel: (model: string) => `Adicionar ${model} à comparação`,
-    note: 'Os sites e números de verificação são informados por quem executou. Estar na lista atual não significa aceite no benchmark.'
-  },
-  viewer: {
-    label: 'Visor de cena',
-    close: 'Fechar',
-    prev: 'Cena anterior',
-    next: 'Próxima cena',
-    slider: 'Régua de comparação',
-    pair: 'Par comparado',
-    sliderValue: (left: string, right: string, percent: number) =>
-      `${left} à esquerda, ${right} à direita, ${percent}%`
-  },
-  orbitarium: {
-    eyebrow: 'Benchmark 001',
-    title: 'Orbitarium-bench',
-    intro:
-      'Cada modelo construiu um Sistema Solar interativo a partir de uma especificação densa de produto: navegação, tempo, órbitas, acessibilidade e honestidade científica.',
-    map: 'Mapa orbital dos projetos atuais',
-    select: (model: string) => `Selecionar ${model}`,
-    promptV2: 'Prompt Frontier V2',
-    promptUnverified: 'Prompt não verificado no arquivo',
-    open: 'Abrir projeto',
-    code: 'Código',
-    deleted: 'Excluído',
-    selected: 'selecionado'
-  },
-  prompts: {
-    title: 'As versões do prompt',
-    racingTabs: 'Versões do prompt do Racing',
-    orbitTabs: 'Versões do prompt do Orbitarium',
-    current: 'atual',
-    candidate: 'candidato',
-    file: 'Arquivo',
-    status: 'Estado',
-    size: 'Tamanho',
-    lines: (n: string) => `${n} linhas`,
-    attachment: 'Anexo obrigatório',
-    usedBy: 'Execuções com este prompt',
-    none: 'Nenhuma execução do arquivo usa este prompt.',
-    read: 'Ler o prompt',
-    states: {
-      legacy: 'Legado, arquivado na íntegra',
-      historical: 'Histórico, congelado',
-      current: 'Atual',
-      candidate: 'Candidato para as próximas execuções',
-      original: 'Original',
-      archived: 'Arquivado'
-    }
-  },
-  archive: {
-    title: 'Todo o arquivo',
-    filters: 'Filtrar por categoria',
-    benchFilter: 'Filtrar por benchmark',
-    all: 'Todos',
-    categories: {
-      current: 'Atual',
-      legacy: 'Legado',
-      historical: 'Histórico',
-      outdated: 'Desatualizado',
-      'non-frontier': 'Não frontier'
-    },
-    cols: {
-      model: 'Modelo',
-      benchmark: 'Benchmark',
-      category: 'Categoria',
-      site: 'Site',
-      code: 'Código',
-      prompt: 'Prompt'
-    },
-    open: 'Abrir',
-    deleted: 'Excluído',
-    code: 'Código',
-    record: 'Registro',
-    unverified: 'não verificado',
-    empty: 'Nenhuma execução com esses filtros.',
-    commitBefore: 'Dados do commit ',
-    commitAfter: ' do Frontiers Models.',
-    count: (n: number) => (n === 1 ? '1 execução' : `${n} execuções`)
-  },
-  footer: {
-    about:
-      'Frontier Models é um arquivo independente de benchmarks. Os nomes dos modelos identificam os sistemas usados em cada execução.',
-    repo: 'Repositório do arquivo',
-    methodology: 'Metodologia',
-    credit: 'Efeitos de texto adaptados do React Bits, de David Haz (MIT + Commons Clause).',
-    links: 'Links do arquivo'
-  },
-  loader: {
-    text: 'Carregando o grid',
-    progress: (done: number, total: number) => `Carregando ${done} de ${total}`
+  places: { home: 'Frontier Models', racing: 'Corrida', orbitarium: 'Orbitarium', prompts: 'Pedidos', archive: 'Arquivo' },
+  sections: 'Partes do site',
+  controls: 'Comandos do projeto',
+  language: 'Idioma',
+  back: 'Voltar para',
+  newTab: '(abre em nova aba)',
+  entry: {
+    count: (arrived: number, total: number) => `${arrived} de ${total} imagens`
   },
   notice: {
-    text: 'Animações simplificadas neste aparelho: os carros ficam no grid e o fundo fica parado.',
+    still: 'Sala parada: aqui as projeções são fotos. Tudo funciona pelos botões.',
+    calm: 'Movimento reduzido: a sala troca de cena sem viajar com a câmera.',
     close: 'Fechar aviso'
   },
-  newTab: '(abre em nova aba)'
+  sliders: {
+    globe: 'Girar o globo: autor projetado',
+    rings: 'Girar os anéis: posição na volta',
+    at: (zone: string, photo: number, total: number) => `${zone}, foto ${photo} de ${total}`
+  },
+  home: {
+    line: (projects: number) => `Dois pedidos, ${projects}\u00a0projetos.`,
+    hint: 'Gire o globo ou os anéis.',
+    hintStill: 'Escolha um jogo ou um autor.',
+    seeEarth: 'Ver a Terra dele'
+  },
+  racing: {
+    line: (games: number) => `${games} jogos no mesmo trecho da volta.`,
+    size: (length: string, climb: number) => `${length}, ${climb}\u00a0m\u00a0de\u00a0subida`,
+    invented: 'Cada um inventou a sua pista.',
+    tracks: (games: number, track: string, model: string) => `Os traçados dos ${games} jogos, na mesma escala. Em destaque: ${track}, de ${model}.`,
+    zones: 'Trecho da volta',
+    zoneNames: ['Orla', 'Falésia', 'Vila', 'Bosque'],
+    above: 'Jogos de cima',
+    below: 'Jogos de baixo',
+    next: 'Próximo jogo'
+  },
+  race: {
+    pair: 'No mesmo trecho da volta.',
+    play: 'Jogar',
+    listen: 'Ouvir a volta',
+    pause: 'Pausar o som',
+    scenes: 'Cenas',
+    lap: 'Ver a volta',
+    scene: 'Cena',
+    previous: 'Cena anterior',
+    following: 'Próxima cena',
+    day: 'Fim da tarde',
+    night: 'Noite e cockpit',
+    noNight: (version: string) => `O pedido ${version} não tinha noite nem cockpit.`
+  },
+  orbitarium: {
+    line: (authors: number) => `${authors} autores. Gire o globo para trocar.`,
+    lineStill: (authors: number) => `${authors} autores. Escolha um na lista.`,
+    authors: 'Autores do globo',
+    next: 'Próximo modelo'
+  },
+  author: {
+    line: (body: string) => `${body}, no Orbitarium dele.`,
+    pair: (body: string) => `${body}: metade esquerda e metade direita.`,
+    bodies: 'Astro projetado',
+    bodyNames: { earth: 'Terra', moon: 'Lua', mars: 'Marte', jupiter: 'Júpiter', saturn: 'Saturno' }
+  },
+  actions: {
+    open: 'Abrir',
+    code: 'Código',
+    record: 'Registro',
+    asked: 'O que foi pedido',
+    compare: 'Comparar com…',
+    stop: 'Parar de comparar'
+  },
+  prompts: {
+    line: 'O texto que os modelos recebem.',
+    choose: 'Pedido projetado',
+    original: 'No original:',
+    received: (names: string, several: boolean, version: string) => `${names} ${several ? 'receberam' : 'recebeu'} o ${version}.`,
+    generation: (projects: number) => `Os ${projects} Orbitariums de hoje são da geração do V2. O arquivo não confirma o pedido exato de cada um.`,
+    whole: 'Ler o pedido inteiro',
+    others: 'Outras versões',
+    lines: (count: string) => `${count} linhas`,
+    waiting: 'aprovado, ainda sem execução'
+  },
+  archive: {
+    line: 'Os projetos de hoje, os antigos e o lugar dos próximos.',
+    older: 'Antigos',
+    picked: (name: string, section: string) => `${name}, ${section}, execução antiga.`
+  }
 };
 
 export type Dict = typeof pt;

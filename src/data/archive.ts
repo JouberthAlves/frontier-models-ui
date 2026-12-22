@@ -20,7 +20,12 @@ export interface Run {
   sourceUrl: string | null;
   recordUrl: string | null;
   prompt: string | null;
+  /** Fixed scenes in 640 and 1600 px (Racing, current arena). */
   scenes?: Scene[];
+  /** One lap of sound was found for this run (Racing, current arena). */
+  audio?: boolean;
+  /** S1 as a thumbnail (Racing, outside the current arena). */
+  thumb?: boolean;
 }
 
 export interface Prompt {
@@ -47,30 +52,20 @@ export interface Archive {
 
 export const archive = raw as Archive;
 
-const byOrder = (a: Run, b: Run) => (a.order ?? 0) - (b.order ?? 0);
+/** Current arena of a benchmark, in `current_arena` order. */
+const arena = (benchmark: Benchmark) =>
+  archive.runs.filter(run => run.benchmark === benchmark && run.category === 'current').sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
 
-export const racingRuns = archive.runs.filter(run => run.benchmark === 'racing');
-export const orbitRuns = archive.runs.filter(run => run.benchmark === 'orbitarium');
+export const racingArena = arena('racing');
+export const orbitArena = arena('orbitarium');
 
-/** Racing current arena, in `current_arena` order. */
-export const racingArena = racingRuns.filter(run => run.category === 'current').sort(byOrder);
-/** Orbitarium current arena, in `current_arena` order. */
-export const orbitArena = orbitRuns.filter(run => run.category === 'current').sort(byOrder);
+/** The two prompts in use today, Racing first: the ones the dome projects. */
+export const promptKeys = [archive.benchmarks.racing.currentPrompt, archive.benchmarks.orbitarium.currentPrompt].filter(key => key !== null);
 
-export const currentProjectCount = racingArena.length + orbitArena.length;
+/** Runs outside the current arenas, in RUNS.json order. */
+export const olderRuns = archive.runs.filter(run => run.category !== 'current');
 
-/** Archive order: racing arena, orbitarium arena, then the rest in RUNS.json order. */
-export const archiveOrder: Run[] = [
-  ...racingArena,
-  ...orbitArena,
-  ...archive.runs.filter(run => run.category !== 'current')
-];
-
-export const runByKey = new Map(archive.runs.map(run => [run.key, run]));
-
-export const repoUrl = `https://github.com/${archive.repo}`;
-export const commitUrl = `${repoUrl}/commit/${archive.commit.sha}`;
-export const methodologyUrl = `${repoUrl}/blob/${archive.commit.sha}/docs/METHODOLOGY.md`;
+const repoUrl = `https://github.com/${archive.repo}`;
 
 export const promptUrl = (benchmark: Benchmark, path: string) =>
   `${repoUrl}/blob/${archive.commit.sha}/${archive.benchmarks[benchmark].folder}/${path}`;

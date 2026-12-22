@@ -6,13 +6,16 @@ export type Lang = 'pt' | 'en';
 
 const STORAGE_KEY = 'fm-lang';
 const DICTS: Record<Lang, Dict> = { pt, en };
+export const LOCALES: Record<Lang, string> = { pt: 'pt-BR', en: 'en' };
 
 interface I18nValue {
   lang: Lang;
   t: Dict;
   setLang: (lang: Lang) => void;
-  /** Number formatter for the active language. */
-  nf: Intl.NumberFormat;
+  /** Number in the active language, with a fixed count of decimals. */
+  number: (value: number, decimals?: number) => string;
+  /** "A, B and C" in the active language. */
+  list: (names: string[]) => string;
 }
 
 const I18nContext = createContext<I18nValue | null>(null);
@@ -24,8 +27,7 @@ function initialLang(): Lang {
   } catch {
     /* storage blocked */
   }
-  const nav = typeof navigator !== 'undefined' ? navigator.language || '' : '';
-  return nav.toLowerCase().startsWith('pt') ? 'pt' : 'en';
+  return navigator.language.toLowerCase().startsWith('pt') ? 'pt' : 'en';
 }
 
 function setMeta(selector: string, value: string) {
@@ -37,8 +39,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const t = DICTS[lang];
 
   useEffect(() => {
-    document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
-    document.title = t.meta.title;
+    document.documentElement.lang = LOCALES[lang];
     setMeta('meta[name="description"]', t.meta.description);
     setMeta('meta[property="og:title"], meta[name="twitter:title"]', t.meta.title);
     setMeta('meta[property="og:description"], meta[name="twitter:description"]', t.meta.description);
@@ -55,7 +56,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<I18nValue>(
-    () => ({ lang, t, setLang, nf: new Intl.NumberFormat(lang === 'pt' ? 'pt-BR' : 'en-US') }),
+    () => ({
+      lang,
+      t,
+      setLang,
+      number: (value, decimals = 0) => value.toLocaleString(LOCALES[lang], { minimumFractionDigits: decimals, maximumFractionDigits: decimals }),
+      list: names => new Intl.ListFormat(LOCALES[lang]).format(names.map(name => name.replaceAll('-', '-\u2060'))) // word joiner: "GPT-6.3" stays on one line
+    }),
     [lang, t, setLang]
   );
 

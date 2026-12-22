@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Entradas do planetário</title>
+<meta name="claude:search" content="A entrada do site Frontier Models rodando: a chapa de metal se abre em gomos, a câmera desce no escuro e a luz liga quando ela para. Cinco chãos para comparar no lugar das poltronas: água parada, água com as pistas de corrida, água com degraus de luz, só pistas e só degraus.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap">
+<link rel="stylesheet" href="load.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<section class="palco" id="palco" aria-label="Demonstração da entrada">
+  <canvas></canvas>
+  <div class="chapa" aria-hidden="true"></div>
+  <h1 class="nome" id="nome"><span>Frontier</span> <span>Models</span></h1>
+  <p class="conta" id="conta" role="status"></p>
+  <div class="site" aria-hidden="true"><p>Os mesmos pedidos, 13 projetos.<br>Gire o globo ou os anéis.</p><div class="console"><b>Corrida</b><b>Orbitarium</b><b>Pedidos</b><b>Arquivo</b></div></div>
+</section>
+<div class="mesa">
+  <div class="abas" role="group" aria-label="Chão da sala">
+    <button type="button" data-c="agua">Água</button>
+    <button type="button" data-c="agua-pistas">Água e pistas</button>
+    <button type="button" data-c="agua-degraus">Água e degraus</button>
+    <button type="button" data-c="pistas">Só pistas</button>
+    <button type="button" data-c="degraus">Só degraus</button>
+  </div>
+  <div class="abas" role="group" aria-label="Quando a luz liga">
+    <button type="button" data-l="chega">Luz liga na chegada</button>
+    <button type="button" data-l="ja">Luz já ligada</button>
+  </div>
+  <button type="button" class="de-novo" id="denovo">Ver a entrada de novo</button>
+</div>
+<main id="opcoes"></main>
+<script src="data.js"></script>
+<script type="module" src="load.js"></script>
+</body>
+</html>

@@ -1,6 +1,10 @@
 import type { Lang } from '../i18n/i18n';
 
-export const SCENE_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] as const;
+/** Night and cockpit were only asked from Racing V3.5 on. */
+export const NIGHT_SCENES = [13, 14, 15];
+/** "Side-by-side battle" and the first night shot: where the marked words of the prompt lead. */
+export const BATTLE_SCENE = 8;
+export const NIGHT_SCENE = 13;
 
 const NAMES: Record<Lang, string[]> = {
   pt: [
@@ -15,7 +19,10 @@ const NAMES: Record<Lang, string[]> = {
     'Close da pista',
     'Vila na qualidade baixa',
     'Escala do carro',
-    'Mapa da volta'
+    'Mapa da volta',
+    'Litoral à noite',
+    'Vila à noite',
+    'Cockpit'
   ],
   en: [
     'Seafront straight',
@@ -29,7 +36,10 @@ const NAMES: Record<Lang, string[]> = {
     'Track close-up',
     'Village on Low',
     'Car to scale',
-    'Lap map'
+    'Lap map',
+    'Coast at night',
+    'Village at night',
+    'Cockpit'
   ]
 };
 

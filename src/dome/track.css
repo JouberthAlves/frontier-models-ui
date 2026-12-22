@@ -1,0 +1,20 @@
+.track { display: block; width: 100%; height: auto; aspect-ratio: 1380 / 1190; overflow: visible; pointer-events: none; --ink: #f4f1ea; --dot: #e8742a; }
+.track image { animation: track-photo 0.4s ease-out both; }
+.track path { vector-effect: non-scaling-stroke; }
+.track__lines path { fill: none; stroke: var(--ink); stroke-width: 1.3; opacity: 0.42; transition: opacity 0.16s; }
+/* Two games: the open one is the strong line, the other one is dashed, the rest steps back. */
+.track.is-pair .track__lines path { opacity: 0.15; }
+.track .track__lines .is-near { stroke-width: 3; opacity: 1; }
+.track.is-pair .track__lines .is-compared { stroke-width: 2; stroke-dasharray: 7 5; opacity: 1; }
+.track .track__lines .is-chosen, .track.is-pair .track__lines .is-chosen { opacity: 0; }
+.track__outline { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+.track__tail { fill: none; stroke: var(--dot); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.track__dot { fill: var(--dot); stroke: #10161c; stroke-width: 8; }
+/* A fixed scene is not a place of the lap. */
+:is(.track__tail, .track__dot) { transition: opacity 0.12s; }
+.is-scene :is(.track__tail, .track__dot) { opacity: 0; }
+.track__handles path { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+@keyframes track-photo { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .track__lines path { transition: none; }
+}

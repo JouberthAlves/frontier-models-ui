@@ -1,0 +1,52 @@
+@property --turn { syntax: '<angle>'; inherits: true; initial-value: 200deg; }
+@property --progress { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+@font-face {
+  font-family: Archivo;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url('@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2') format('woff2');
+}
+
+html { background: #10161c; }
+
+/* If the script never comes, the plate leaves by itself: nobody stays locked outside. */
+#plate { position: fixed; inset: 0; z-index: 100; overflow: hidden; touch-action: none; --turn: 200deg; --progress: 0; --rim: min(43svh, 40vw); font-family: Archivo, system-ui, sans-serif; animation: plate-give-up 0.4s 20s forwards; }
+#plate.is-live { animation: none; }
+#plate p { margin: 0; }
+@keyframes plate-give-up { to { opacity: 0; visibility: hidden; } }
+
+.plate-wedge, .plate-wedge i { position: absolute; inset: 0; }
+.plate-wedge { will-change: transform; }
+/* Metal brushed in circles: the light goes around as the pictures arrive. */
+.plate-wedge i {
+  background:
+    repeating-radial-gradient(circle at 50% 50%, #0000 0 2px, #00000010 2px 3px),
+    conic-gradient(from var(--turn) at 50% 50%, #d6dadc 0deg, #aab0b4 16deg, #838a8f 48deg, #747b80 92deg, #8d9499 140deg, #b7bcc0 176deg, #9aa0a5 196deg, #7a8186 240deg, #7e858a 300deg, #a6acb0 342deg, #d6dadc 360deg);
+}
+.plate-wedge svg { position: absolute; left: 50%; top: 50%; width: calc(2 * var(--rim)); height: calc(2 * var(--rim)); translate: -50% -50%; overflow: visible; }
+#plate-seams { fill: none; stroke-width: 1px; }
+#plate-seams :is(circle, path) { vector-effect: non-scaling-stroke; }
+.plate-dark { stroke: #30363b; stroke-opacity: 0.62; }
+.plate-light { stroke: #fff; stroke-opacity: 0.4; transform: translate(0.006px, 0.006px); }
+.plate-rivets { fill: #4a5156; stroke: #fff; stroke-opacity: 0.35; }
+
+.plate-name {
+  position: absolute; left: 50%; top: 50%; display: flex; gap: 0.24em; white-space: nowrap; transform: translate(-50%, -50%);
+  font-size: min(15vw, 24svh); font-weight: 700; font-stretch: 78%; line-height: 0.92; letter-spacing: -0.012em;
+}
+/* From graphite to white along the name. */
+.plate-name {
+  color: #0000; background-clip: text; -webkit-background-clip: text; filter: drop-shadow(0 1px 0 #ffffff59);
+  background-image: linear-gradient(100deg, #fff 0 calc(var(--progress) * 118% - 12%), #fff calc(var(--progress) * 118% - 6%), #2b3136 calc(var(--progress) * 118% + 1%), #2b3136 100%);
+}
+.plate-name.is-white { color: #f4f1ea; background: none; filter: none; }
+.plate-name span { display: block; transform-origin: 0 0; }
+.plate-count { position: absolute; left: 50%; top: calc(50% + min(10vw, 16svh)); transform: translateX(-50%); font-size: 16px; font-variant-numeric: tabular-nums; color: #1c1f22; white-space: nowrap; transition: opacity 0.25s; }
+
+@media (max-width: 559px) {
+  #plate { --rim: min(43svh, 47vw); }
+  .plate-name { flex-direction: column; gap: 0; font-size: min(25vw, 20svh); }
+  .plate-count { top: calc(50% + min(26vw, 21svh)); }
+}
