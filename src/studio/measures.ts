@@ -20,7 +20,7 @@ export const RIB = { half: 0.0165, height: 0.013 };
 export const RINGS = racingArena.length;
 export { PHOTOS };
 export const PHOTO = (Math.PI * 2) / PHOTOS;
-export const RINGS_INNER = 1.33;
+const RINGS_INNER = 1.33;
 export const RINGS_OUTER = 2.825;
 /** Share of the way from one ring to the next that is ring. The gap is a little wider than in the skeleton: with a lamp
  *  of this size a thinner one casts no clear stripe. */

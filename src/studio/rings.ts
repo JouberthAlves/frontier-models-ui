@@ -44,7 +44,7 @@ const slotOf = (pose: Pose, photo: number) => mod(photo - pose.lap + PHOTOS / 2,
 export const photoUnder = (pose: Pose, ring: number, angle: number) => mod(Math.round(pose.lap + fanSlot(fanOf(pose.rings[ring].fan), angle)), PHOTOS);
 
 /** Where a photo is: the middle of its face, unit vectors to the right of the picture, up in it and out of it. */
-export interface PhotoFrame {
+interface PhotoFrame {
   middle: Vector3;
   right: Vector3;
   up: Vector3;

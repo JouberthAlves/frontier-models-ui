@@ -149,4 +149,3 @@ export function createSaturn(kit: Kit) {
     }
   };
 }
-export type Saturn = ReturnType<typeof createSaturn>;

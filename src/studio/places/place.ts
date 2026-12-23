@@ -11,6 +11,7 @@ import type { Offer } from '../pick';
 import type { Pictures } from '../pictures';
 import type { Pose } from '../pose';
 import type { Rig } from '../rig';
+import type { Sheets } from '../sheets';
 import type { Shot } from '../shots';
 import type { Frame, Layout, Piece, Section, StudioEvent, Target, View } from '../types';
 
@@ -30,6 +31,8 @@ export interface Kit {
   /** Uniforms that every surface shares, with the casters of `glsl/extras.ts` (cup, flat rings). */
   readonly light: LightUniforms;
   readonly pictures: Pictures;
+  /** The photos of the rings, in the size they are seen. */
+  readonly sheets: Sheets;
   /** A weight that follows a target. The studio moves it: set `target`, read `x`. */
   spring(x: number, speed: number): Spring;
   /** A paper with its picture and its shadow. */
@@ -102,8 +105,8 @@ export interface StudioPlace {
   /** Brings a part of a table that does not fit in the picture. */
   slide?(part: number): void;
 
-  /** Downloads and builds what it needs to open well. Called once, when the browser is idle after the opening or when
-   *  the visitor comes, whichever is first. The studio compiles `root` and `front` right after. */
+  /** Brings what it needs to open well. Called when the visitor points at the way there, and when he comes: often, so
+   *  asking again has to be free. The studio compiles `root` and `front` by itself. */
   prepare?(): Promise<void>;
   dispose?(): void;
 }

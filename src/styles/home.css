@@ -15,8 +15,9 @@
 .menu__tag { position: absolute; left: 0; top: 0; height: max(4.11 * var(--u), 44px); border-radius: 10px; background: var(--cream); transition: transform 0.18s var(--glide), width 0.18s var(--glide); }
 .home__helper { margin: calc(0.68 * var(--u)) 0 0 calc(0.34 * var(--u)); font-size: max(1.1 * var(--u), 16px); font-weight: 430; letter-spacing: 0.014em; line-height: 1.25; white-space: nowrap; }
 
-/* ---------- language, on every screen ---------- */
+/* ---------- the guide and the languages, on every screen ---------- */
 .language { position: absolute; top: calc(max(2.3 * var(--u), 24px) - 22px + env(safe-area-inset-top)); right: calc(max(2.46 * var(--u), 18px) - 10px); display: flex; font-size: max(1.12 * var(--u), 16px); }
+.language > div { display: flex; }
 .language button { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 10px; margin-left: max(1.95 * var(--u) - 20px, 0px); border-radius: 6px; font-weight: 560; line-height: 1; }
 .language span { padding: 0.3em 0 0.24em; border-bottom: 2.5px solid transparent; }
 .language [aria-pressed='true'] span { border-color: currentColor; }
@@ -29,8 +30,6 @@
 .crank:focus-visible { outline: none; box-shadow: none; }
 /* The tag is cream and the base black: here the two lines change places. */
 .crank:focus-visible .tag { box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--cream); }
-.light-hint { position: absolute; left: 0; top: 0; }
-.light-hint .tag { width: max-content; translate: -100% -50%; }
 
 .slider { position: absolute; left: 0; top: 0; border-radius: 12px; }
 .slider.is-round { border-radius: 50%; }
@@ -47,7 +46,7 @@
 /* ---------- upright: model on top, name under it, menu in one strip ---------- */
 @media (max-aspect-ratio: 1/1) {
   :root { --left: max(4.6vw, 18px); }
-  .home { inset: 0 0 0 0; padding: 0 var(--left) calc(max(1.4svh, 10px) + env(safe-area-inset-bottom)); }
+  .home { inset: 0 0 0 0; padding: 0 var(--left) calc(max(1.4svh, 10px) + var(--safe-bottom)); }
   .home::before { flex: 1 0 0; }
   .home::after { display: none; }
   .home__name { width: max-content; }

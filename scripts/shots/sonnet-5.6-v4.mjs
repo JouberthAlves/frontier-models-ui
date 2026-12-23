@@ -1,5 +1,4 @@
 // Costa Dourada (Sonnet 5.6). window.__game is the game; the photos repeat what its tools/verify/sweep.mjs did.
-/* global window */
 import { run } from './lib.mjs';
 
 await run({

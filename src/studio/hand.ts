@@ -116,4 +116,3 @@ export function createHand({ camera, lamp, light, rig, pick, pose }: HandOptions
     return sun(x, y);
   };
 }
-export type Hand = ReturnType<typeof createHand>;

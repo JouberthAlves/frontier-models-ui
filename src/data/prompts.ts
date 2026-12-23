@@ -9,17 +9,17 @@ export function promptLabel(key: string): string {
 
 /** Place of the site that a marked word of a prompt leads to. */
 export type Jump = 'rivals' | 'coast' | 'night' | 'space';
-export type Segment = string | { to: Jump; text: string };
+type Segment = string | { to: Jump; text: string };
 
 /** Opening of each prompt, as the paper of the drawer shows it. English is the exact text: racing-v4.md, section 0, and orbitarium-v3.md, section 0. */
 const EXCERPTS: Record<string, Record<Lang, Segment[]>> = {
   'racing-v4': {
     pt: [
-      'Um jogo de corrida 3D contra ', { to: 'rivals', text: '5\u00a0adversários de IA' }, ', num único ', { to: 'coast', text: 'circuito de litoral' },
-      ', no fim da tarde ou ', { to: 'night', text: 'à\u00a0noite' }, ', que pareça e se jogue como um jogo comercial de PC\u00a0ou\u00a0console.'
+      'Construa, para navegadores de computador, um jogo de corrida 3D contra ', { to: 'rivals', text: '5\u00a0adversários de IA' }, ', num único ', { to: 'coast', text: 'circuito de litoral' },
+      ', no fim da tarde ou ', { to: 'night', text: 'à\u00a0noite' }, ', que pareça e se jogue como um jogo comercial de PC\u00a0ou\u00a0console em capturas de tela e vídeos do jogo de verdade.'
     ],
     en: [
-      '…a 3D racing game against ', { to: 'rivals', text: '5\u00a0AI opponents' }, ', on a single ', { to: 'coast', text: 'coastal circuit' },
+      'Build, for desktop web browsers, a 3D racing game against ', { to: 'rivals', text: '5\u00a0AI opponents' }, ', on a single ', { to: 'coast', text: 'coastal circuit' },
       ' playable at Golden Hour or ', { to: 'night', text: 'Night' }, ', that looks and plays like a commercial PC/console game in real gameplay screenshots and video.'
     ]
   },

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { Run } from '../../data/archive';
-import { NIGHT_SCENES, sceneName } from '../../data/scenes';
+import { NIGHT_SCENES, sceneName, scenesOf } from '../../data/scenes';
 import { useI18n } from '../../i18n/i18n';
 import { prefersReducedMotion } from '../../lib/motion';
 import { setScene } from '../../state/store';
@@ -15,7 +15,7 @@ export function Scenes({ run, scene }: { run: Run; scene: number | null }) {
     const item = list.current?.querySelector<HTMLElement>(`[data-item="${scene}"]`);
     if (item && list.current) list.current.scrollTo({ left: item.offsetLeft - (list.current.clientWidth - item.offsetWidth) / 2, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
   }, [list, scene]);
-  const numbers = (run.scenes ?? []).map(({ n }) => n);
+  const numbers = scenesOf(run);
   const groups = [
     { name: t.race.day, scenes: numbers.filter(n => !NIGHT_SCENES.includes(n)) },
     { name: t.race.night, scenes: numbers.filter(n => NIGHT_SCENES.includes(n)) }

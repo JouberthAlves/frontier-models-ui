@@ -1,6 +1,5 @@
 // Cala d'Oro (GPT-6.3 Astra Persistent). The game calls window.__ALBA_TEST__(game) when it is ready, for its own
 // checks. The checks were not in the build, so the placement of the car is repeated here from scripts/poses.js.
-/* global window, innerWidth, innerHeight */
 import { run } from './lib.mjs';
 
 await run({

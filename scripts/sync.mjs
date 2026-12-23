@@ -4,14 +4,12 @@
 //   src/data/archive.json                     runs, prompts, links
 //   src/data/tracks.json                      the real circuits, in one format (scripts/lib/track.mjs)
 //   public/scenes/<runId>/s<N>-{640,1600}.webp  fixed scenes S1–S15
-//   public/laps/<runId>-{2400,1200}.webp      40 chase-camera photos of the lap (5 × 8), lined up by zone
+//   public/laps/<runId>-{2400,1200,720}.webp  40 chase-camera photos of the lap (5 × 8), lined up by zone
 //   public/laps/<runId>/<0–39>.webp          the same 40 photos, large, for the open game
 //     Runs with a file in scripts/shots/ keep theirs: prints taken from the game itself, far larger than
 //     the photos in the archive. Pass --archive-laps to replace them anyway.
 //   public/audio/<runId>.mp3                  sound of one lap (needs ffmpeg)
-//   public/thumbs/<runId>.webp                S1 of the racing runs outside the current arena
-//     The solar systems outside it have no such photo in the archive: a square picture put there by hand is
-//     kept, and recorded as the thumb of its run.
+//   public/thumbs/<runId>{,-small}.webp       the runs outside the current arenas (scripts/lib/thumbs.mjs)
 //
 // Usage: npm run sync -- --fork ../Frontiers-Models --commit <sha> [--only laps,audio,scenes,thumbs]
 // Nothing is ever written inside the archive clone.
@@ -23,6 +21,7 @@ import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { writeLapSound } from './lib/sound.mjs';
+import { buildThumbs, findThumbs } from './lib/thumbs.mjs';
 import { photoStops, readTrack } from './lib/track.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -60,6 +59,8 @@ const only = args.only ? new Set(args.only.split(',')) : null;
 const wants = part => !only || only.has(part);
 
 /* ---------- git helpers (read-only) ---------- */
+/** Text, or bytes with `buffer`.
+ *  @returns {any} */
 function git(gitArgs, options = {}) {
   return execFileSync('git', ['-C', fork, ...gitArgs], {
     encoding: options.buffer ? 'buffer' : 'utf8',
@@ -197,7 +198,7 @@ async function buildScenes(runs) {
   }
 
   for (const { run, n, file } of jobs) {
-    const input = await hideOverlay(run.id, show(file, true));
+    const input = show(file, true);
     const dir = join(outRoot, run.id);
     mkdirSync(dir, { recursive: true });
     await sharp(input)
@@ -212,48 +213,6 @@ async function buildScenes(runs) {
     process.stdout.write('.');
   }
   process.stdout.write('\n');
-}
-
-// Some runs burned a frame-rate counter into their screenshots. The site never
-// shows those numbers, so the counter area is blurred out before resizing.
-// Boxes are measured on the 1920×1080 originals and scaled to the real width.
-const OVERLAYS = {
-  'gpt-6-astra-v3.4': { left: 1830, top: 14, width: 80, height: 36 },
-  'sonnet-5.5-v3.4': { left: 0, top: 0, width: 104, height: 21 },
-};
-
-async function hideOverlay(runId, input) {
-  const box = OVERLAYS[runId];
-  if (!box) return input;
-  const { width, height } = await sharp(input).metadata();
-  const k = width / 1920;
-  const region = {
-    left: Math.max(0, Math.round(box.left * k)),
-    top: Math.max(0, Math.round(box.top * k)),
-    width: Math.round(box.width * k),
-    height: Math.round(box.height * k),
-  };
-  region.width = Math.min(region.width, width - region.left);
-  region.height = Math.min(region.height, height - region.top);
-  // Blur a padded area so the patch takes the colour around the counter, then
-  // paste back only the counter box.
-  const pad = Math.round(28 * k);
-  const outer = {
-    left: Math.max(0, region.left - pad),
-    top: Math.max(0, region.top - pad),
-  };
-  outer.width = Math.min(width, region.left + region.width + pad) - outer.left;
-  outer.height = Math.min(height, region.top + region.height + pad) - outer.top;
-  const blurred = await sharp(input).extract(outer).blur(16).toBuffer();
-  const patch = await sharp(blurred)
-    .extract({
-      left: region.left - outer.left,
-      top: region.top - outer.top,
-      width: region.width,
-      height: region.height,
-    })
-    .toBuffer();
-  return sharp(input).composite([{ input: patch, left: region.left, top: region.top }]).png().toBuffer();
 }
 
 /* ---------- laps, circuits and sound ---------- */
@@ -286,12 +245,15 @@ const hasPrints = id =>
   existsSync(join(ROOT, 'scripts', 'shots', `${id}.mjs`)) &&
   existsSync(join(ROOT, 'public', 'laps', id, '39.webp'));
 
+/** px across: rows of photos that stand, rings that lie down, and the same on a phone. */
+const SHEETS = [2400, 1200, 720];
+
 async function buildLaps(runs, tracks, before) {
   const out = join(ROOT, 'public', 'laps');
   mkdirSync(out, { recursive: true });
   const kept = runs.filter(run => hasPrints(run.id) && before[run.id]);
   for (const entry of readdirSync(out)) {
-    if (!kept.some(({ id }) => [id, `${id}-2400.webp`, `${id}-1200.webp`].includes(entry))) rmSync(join(out, entry), { recursive: true, force: true });
+    if (!kept.some(({ id }) => [id, ...SHEETS.map(size => `${id}-${size}.webp`)].includes(entry))) rmSync(join(out, entry), { recursive: true, force: true });
   }
   for (const run of runs) {
     const track = tracks[run.id];
@@ -320,8 +282,7 @@ async function buildLaps(runs, tracks, before) {
       .composite(cells)
       .png()
       .toBuffer();
-    await sharp(sheet).webp({ quality: 66 }).toFile(join(out, `${run.id}-2400.webp`));
-    await sharp(sheet).resize({ width: 1200 }).webp({ quality: 62 }).toFile(join(out, `${run.id}-1200.webp`));
+    for (const width of SHEETS) await sharp(sheet).resize({ width }).webp({ quality: width === 2400 ? 66 : 62 }).toFile(join(out, `${run.id}-${width}.webp`));
     console.log(`lap    ${run.id}: ${picks.length} photos`);
   }
 }
@@ -361,24 +322,10 @@ function buildAudio(runs) {
 
 const THUMBS = join(ROOT, 'public', 'thumbs');
 
-/** A picture made by hand, on disk, is the thumb of a run that has no photo of its own in the archive. */
-function keepThumbs(runs) {
-  for (const run of runs) run.thumb = existsSync(join(THUMBS, `${run.id}.webp`));
-}
-
-async function buildThumbs(runs, byHand) {
-  const out = THUMBS;
-  mkdirSync(out, { recursive: true });
-  for (const entry of readdirSync(out)) {
-    if (!byHand.some(run => run.thumb && entry === `${run.id}.webp`)) rmSync(join(out, entry), { recursive: true, force: true });
-  }
-  for (const run of runs) {
-    const base = `${verification(run)}`;
-    const file = pickScene(lsTree(base), 1);
-    run.thumb = Boolean(file);
-    if (file) await sharp(await hideOverlay(run.id, show(file, true))).resize(960, 540, { fit: 'cover' }).webp({ quality: 76 }).toFile(join(out, `${run.id}.webp`));
-  }
-  console.log(`thumbs ${runs.filter(r => r.thumb).length} of ${runs.length}`);
+/** Scene n of a run, wherever its verification folder keeps it. */
+function sceneOf(run, n) {
+  const file = pickScene(lsTree(verification(run)), n);
+  return file ? show(file, true) : null;
 }
 
 function dirSize(dir) {
@@ -438,9 +385,8 @@ async function main() {
   else racingCurrent.forEach(keep('audio'));
   const others = racingRuns.filter(run => run.category !== 'current');
   const orbitOthers = orbitRuns.filter(run => run.category !== 'current');
-  keepThumbs(orbitOthers);
-  if (wants('thumbs')) await buildThumbs(others, orbitOthers);
-  else others.forEach(keep('thumb'));
+  if (wants('thumbs')) await buildThumbs(THUMBS, others, orbitOthers, sceneOf);
+  else findThumbs(THUMBS, [...others, ...orbitOthers]);
 
   const archive = {
     repo: REPO,

@@ -10,7 +10,6 @@
 .race .names.is-small { margin-left: -10px; --row: 44px; }
 .race .names.is-small button { padding: 0 12px 0 10px; font-size: max(1.75 * var(--u), 20px); }
 .race .names li[aria-hidden] { position: absolute; }
-.race .link { min-width: 44px; }
 
 /* The scenes, under the print: words on the table, one group after the other. */
 .scenes { position: fixed; display: grid; grid-template-columns: max-content 1fr; left: calc(var(--left) + 32 * var(--u)); right: max(1.8 * var(--u), 14px); bottom: max(1.4 * var(--u), 8px); font-size: max(1.05 * var(--u), 15px); }
@@ -37,6 +36,9 @@
   .scenes__group + .scenes__group .scenes__name { padding-left: 8px; }
 }
 @media (max-height: 559.98px) and (min-aspect-ratio: 1/1) {
+  /* The print is as high as the window lets it: the text takes the width, and its lines do not pile up to the top row. */
+  .race { width: max(31 * var(--u), min(40vw, 340px)); }
+  .scenes { left: calc(var(--left) + max(32 * var(--u), min(40vw, 340px) + 14px)); }
   .race .place-title { font-size: max(4.4 * var(--u), 30px); }
   .race__photo { font-size: 15px; }
   .race.is-pair .race__links > .link { display: none; }
@@ -60,7 +62,8 @@
 }
 @media (max-aspect-ratio: 1/1) {
   .race.is-choosing > .scenes { display: none; }
-  .race .names.is-small { display: grid; grid-template-columns: repeat(2, max-content); column-gap: 12px; }
+  .race .names.is-small { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); column-gap: 12px; margin-right: -10px; }
+  .race .names.is-small button { padding: 0 10px; font-size: clamp(18px, 5vw, 36px); }
 }
 @media (max-height: 559.98px) and (min-aspect-ratio: 1/1) {
   .race.is-choosing .place-title { position: absolute; clip-path: inset(50%); }

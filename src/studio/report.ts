@@ -1,43 +1,16 @@
 import { Vector3, type Object3D } from 'three';
-import { olderRuns, promptKeys } from '../data/archive';
 import { mod, RAD } from '../lib/math';
-import type { Place } from '../state/store';
 import type { Camera } from './camera';
 import type { Lamp } from './lamp';
-import { CRANK, PHOTOS, RINGS } from './measures';
+import { AXIS, axisOf, BASE, baseRadius, CRANK, DRAWER, FLOOR, PHOTOS, RINGS } from './measures';
 import type { Model } from './model';
 import { frontWedge, type Pose } from './pose';
 import { ringEdges, ringPoint } from './rings';
 import type { Frame, Rect, Slab } from './types';
 
 const AROUND = 48;
-const slab = (): Slab => ({ x: 0, y: 0, w: 0, h: 0, turn: 0, corners: Array<number>(8).fill(0), there: 0 });
-const list = <T>(length: number, make: () => T): T[] => Array.from({ length }, make);
-
-export const createFrame = (places: Place[]): Frame => ({
-  there: Object.fromEntries(places.map(place => [place, 0])) as Record<Place, number>,
-  rows: list(RINGS, () => ({ x: 0, y: 0, turn: 0, h: 0, there: 0 })),
-  wedge: 0,
-  globe: { x: 0, y: 0, r: 0 },
-  rings: { x: 0, y: 0, w: 0, h: 0 },
-  crank: { x: 0, y: 0 },
-  front: { x: 0, y: 0, w: 0, h: 0 },
-  prints: list(2, slab),
-  sheets: list(promptKeys.length, slab),
-  sheetOnTop: 0,
-  older: list(olderRuns.length, () => ({ ...slab(), near: 0, small: { w: 0, h: 0 }, large: { w: 0, h: 0 } })),
-  olderOnTop: -1,
-  piles: list(2, () => ({ title: { x: 0, y: 0 }, end: { x: 0, y: 0 } })),
-  pitch: 0,
-  part: 0,
-  lap: 0,
-  photo: 0,
-  zone: 0,
-  crown: 0,
-  spin: { turn: 0, tilt: 0 },
-  light: { around: 0, height: 0, shadow: { x: 0, y: 0 } }
-});
-
+/** Corners of the box that the base, a low cone, fits in as it is seen. */
+const SIDES = Array.from({ length: 12 }, (_, k) => (k / 12) * Math.PI * 2);
 /** Box around points of the page. */
 export function boxAround(points: { x: number; y: number }[], out: Rect) {
   const xs = points.map(({ x }) => x);
@@ -90,12 +63,18 @@ export function createReport(camera: Camera, lamp: Lamp, model: Model, frame: Fr
       const last = RINGS - 1;
       const [, outer] = ringEdges(pose, last);
       boxAround(
-        list(AROUND, () => 0).map((_, k) => camera.project(ringPoint(pose, outer, (k / AROUND) * Math.PI * 2, pose.rings[last].height, point))),
+        Array.from({ length: AROUND }, (_, k) => camera.project(ringPoint(pose, outer, (k / AROUND) * Math.PI * 2, pose.rings[last].height, point))),
         frame.rings
       );
 
       const { arm, gripLow, gripHigh } = CRANK;
       Object.assign(frame.crank, camera.project(point.set(CRANK.x + arm * Math.cos(pose.crank), (gripLow + gripHigh) / 2, CRANK.z + arm * Math.sin(pose.crank))));
+
+      const around = (radius: number, y: number) => SIDES.map(angle => camera.project(point.set(radius * Math.sin(angle), y, radius * Math.cos(angle))));
+      boxAround([...around(BASE.bottomRadius, FLOOR), ...around(BASE.topRadius, BASE.top)], frame.base);
+      Object.assign(frame.axis, camera.project(model.globe.getWorldPosition(point).addScaledVector(axisOf(pose.lean), Math.max(1, AXIS.half * pose.axis))));
+      const low = (DRAWER.low + DRAWER.high) / 2;
+      Object.assign(frame.drawer, camera.project(point.set(0, low, baseRadius(low) + pose.drawer * DRAWER.travel)));
 
       frame.lap = mod(pose.lap, PHOTOS);
       frame.photo = mod(Math.round(pose.lap), PHOTOS);

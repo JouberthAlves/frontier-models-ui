@@ -1,7 +1,7 @@
 import { racingArena } from './archive';
 import raw from './tracks.json';
 
-export interface Track {
+interface Track {
   /** Circuit name given by the game. */
   name: string;
   /** Lap length and climb, in metres. */

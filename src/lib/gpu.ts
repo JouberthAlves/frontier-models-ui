@@ -1,7 +1,7 @@
 const SOFTWARE_RENDERERS = /swiftshader|llvmpipe|software|microsoft basic render/i;
 
-/** `?3d` in the address draws the 3D room even without a GPU, so headless browsers can review it. */
-export const forced3d = new URLSearchParams(window.location.search).has('3d');
+/** `?3d` in the address draws the 3D studio even without a GPU, so headless browsers can review it. */
+const forced3d = new URLSearchParams(window.location.search).has('3d');
 
 let cached: boolean | null = null;
 

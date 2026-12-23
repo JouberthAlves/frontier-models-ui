@@ -8,8 +8,8 @@ import type { Springs } from './springs';
 /** Where the lamp stands at the start, measured on the shadows of the mockup: degrees around the table (0 in
  *  front, negative to the left) and over it, and its distance in radii of the globe. */
 export const LAMP = { around: -40, height: 45, distance: 6.4, size: 0.08 };
-/** Past these the rings would be lit edge-on, or the backdrop would go dark behind the text. */
-const LIMITS = { around: [-118, 58], height: [30, 70] } as const;
+/** Past these most of the globe that the visitor sees would be in the dark, or the backdrop behind the text. */
+const LIMITS = { around: [-88, 50], height: [30, 70] } as const;
 /** How far to the left the shadow of the globe may go, in units of the model: past it lies the menu. From the right
  *  the lamp has to stay higher for that. */
 const LEFTMOST = 1.9;
@@ -34,6 +34,19 @@ const TOPS = new Color().setRGB(0.15, 0.125, 0.1);
 
 const direction = (around: number, height: number, out: Vector3) =>
   out.set(Math.sin(around * RAD) * Math.cos(height * RAD), Math.sin(height * RAD), Math.cos(around * RAD) * Math.cos(height * RAD));
+
+/** The lamp and the middle of the window at the start. What is printed is always exposed as by these: moving the light
+ *  changes shadows and gloss, never whether a photo can be seen. */
+export const START = {
+  lamp: direction(LAMP.around, LAMP.height, new Vector3()).multiplyScalar(LAMP.distance),
+  window: direction(LAMP.around + WINDOW.aside, WINDOW.height, new Vector3())
+};
+
+/** Where the visitor looks at the globe from, in every place. */
+const VIEWER = direction(-14, 11, new Vector3());
+/** The light that comes back from the table to the dark side of the globe, once the lamp leaves its place and most of what
+ *  the visitor sees would be that side: how much, and how soon. */
+const BACK = { most: 0.2, soon: 3 };
 
 /** Uniforms that every material shares, one object: written once a frame. */
 export function lightUniforms(grain: Texture) {
@@ -62,6 +75,10 @@ export function lightUniforms(grain: Texture) {
     uCanopy: u({ x: 0, y: 0 }),
     uStain: u({ x: 0, y: 0 }),
     uTops: u(new Color()),
+    // How much more of the lamp the photos on the rings get than their slant to it says.
+    uExposed: u(1),
+    // On the globe alone: the way that light comes from, and how much of it.
+    uCard: u(new Vector4()),
     // From here on, only the full set of shaders asks.
     uText: u(0),
     uBall: u(new Vector3()),
@@ -104,6 +121,7 @@ export function createLamp(springs: Springs) {
   const up = new Vector3();
   const pane = new Vector3();
   const centre = new Vector3();
+  const aimed = new Vector3();
   let rise = 1;
 
   const aim = (a: number, h: number) => {
@@ -147,6 +165,13 @@ export function createLamp(springs: Springs) {
       u.uFill.value.copy(FILL).multiplyScalar(3 - 2 * day);
       u.uWindowLight.value.copy(WINDOW_LIGHT).multiplyScalar(day);
       u.uTops.value.copy(TOPS).multiplyScalar(0.18 + 0.82 * day);
+      // The light that the rings lose as the lamp leaves its place is given back to their photos. In its place this is
+      // exactly 1, also while it rises: they wake up with the rest.
+      direction(around.x, height.x, aimed).multiplyScalar(LAMP.distance);
+      u.uExposed.value = (START.lamp.dot(u.uRingAxis.value) / Math.max(0.6, aimed.dot(u.uRingAxis.value))) ** 0.85;
+      const seen = aimed.dot(VIEWER) / LAMP.distance;
+      side.copy(VIEWER).multiplyScalar(2 * seen).addScaledVector(aimed, -1 / LAMP.distance);
+      u.uCard.value.set(side.x, side.y, side.z, BACK.most * day * clamp01((START.lamp.dot(VIEWER) / LAMP.distance - seen) * BACK.soon));
       direction(Math.max(around.x + WINDOW.aside, WINDOW.farthest), WINDOW.height + (height.x - LAMP.height) * 0.4, pane);
       side.set(pane.z, 0, -pane.x).normalize();
       up.crossVectors(pane, side);

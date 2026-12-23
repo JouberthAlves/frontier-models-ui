@@ -6,7 +6,7 @@ import { BASE, FLOOR, PHOTO, ringInner, RING, RINGS, RINGS_OUTER } from '../meas
 import { part } from '../pose';
 import { boxAround } from '../report';
 import { CREAM, GAP, hinge, photoFrame, ringEdges, ringPoint, standing, writePhoto } from '../rings';
-import { circle, fitShot, windowOf } from '../shots';
+import { circle, clearShot, fitShot, windowOf, type Shot } from '../shots';
 import type { Layout, Target } from '../types';
 import type { PlaceMaker } from './place';
 
@@ -97,15 +97,16 @@ export const racing: PlaceMaker = kit => {
     // The same whichever rows are standing: the camera does not move while they change places.
     const middle = last - (rows - 1) / 2;
     const foot = top - (rows - 1) * (tallOf(middle, room) + air) - tallOf(middle, room * LARGER) - 0.05;
+    const clear = (kept: Vector3[], shot: Shot) => clearShot(shot, layout, [circle(edgeOf(last), foot), circle(BASE.bottomRadius, FLOOR)], kept);
     if (beside(layout)) {
       const points = [-Math.PI / 2, 0, LAST].flatMap(a => [0, last].map(i => at(i, a, i ? foot : top)));
       // With few rows the base shows under them, and nothing may be written over it.
       if (rows < RINGS) points.push(...circle(BASE.bottomRadius, FLOOR));
-      return fitShot(points, AZ, el, { ...free, y: free.y + 0.07 * free.h, h: 0.9 * free.h }, layout);
+      return clear(points, fitShot(points, AZ, el, { ...free, y: free.y + 0.07 * free.h, h: 0.9 * free.h }, layout));
     }
     // Over the text it is the whole model, down to the table: the text needs that open. The rows leave by both sides.
     const points = [new Vector3(0, 1, 0), ...circle(BASE.bottomRadius, FLOOR), at(last, 0, foot)];
-    return fitShot(points, AZ, el, { ...free, y: free.y + 4, h: free.h - 8 }, layout);
+    return clear(points, fitShot(points, AZ, el, { ...free, y: free.y + 4, h: free.h - 8 }, layout));
   }
 
   function raise(target: Target | null) {
@@ -144,6 +145,7 @@ export const racing: PlaceMaker = kit => {
       rowsIn(kit.layout).forEach(({ foot, tall, room, stand, grow }, i) => {
         const ring = pose.rings[i];
         ring.height = mix(ring.height, foot, open);
+        ring.raised *= 1 - open;
         ring.grow = mix(ring.grow, grow, open);
         ring.fan = mix(ring.fan, room, open);
         ring.stand = mix(ring.stand, stand, wave);
@@ -158,10 +160,17 @@ export const racing: PlaceMaker = kit => {
     },
     arrange() {
       const { view, pose, camera } = kit;
-      if (view.place !== 'racing' || elected[view.game].x < 0.9 || Math.abs(rig.lap.x - rig.lap.target) > 0.1) return;
-      writePhoto(pose, view.game, rig.photo(), front);
+      if (view.place !== 'racing' || kit.amount('racing') < 1) return;
       const density = Math.max(window.devicePixelRatio, 1.5);
-      fine.want(view.game, rig.photo(), (front.width * camera.focal * density) / (camera.distance - hinge(view.game, pose.rings[view.game])));
+      const px = (ring: number) => {
+        writePhoto(pose, ring, rig.photo(), front);
+        return (front.width * camera.focal * density) / (camera.distance - hinge(ring, pose.rings[ring]));
+      };
+      // The elected row first: it is the one that is looked at.
+      kit.sheets.want(view.game, px(view.game));
+      pose.rings.forEach(({ stand }, ring) => stand > 0.5 && kit.sheets.want(ring, px(ring)));
+      if (elected[view.game].x < 0.9 || Math.abs(rig.lap.x - rig.lap.target) > 0.1) return;
+      fine.want(view.game, rig.photo(), px(view.game));
     },
     point: raise,
     click(target) {
@@ -190,7 +199,10 @@ export const racing: PlaceMaker = kit => {
       rig.lap.target = Math.round(rig.lap.target);
     },
     write(frame, amount) {
-      if (!amount) return;
+      if (!amount) {
+        kit.sheets.release();
+        return fine.release(kit.view.game);
+      }
       const { pose, camera, view } = kit;
       frame.rows.forEach((row, i) => {
         const { height, tall, stand } = pose.rings[i];
@@ -200,6 +212,7 @@ export const racing: PlaceMaker = kit => {
         while (angle < 0 && at(angle, 0).x < INSIDE) angle += RAD;
         const [start, on, top] = [at(angle, -RING.thickness / 2), at(angle + 0.26, -RING.thickness / 2), at(angle, tall)];
         Object.assign(row, { x: start.x, y: start.y, turn: Math.atan2(on.y - start.y, on.x - start.x), h: start.y - top.y, there: stand });
+        Object.assign(row.photo, at(0, tall / 2));
       });
       const { middle, right, up, width, height } = writePhoto(pose, view.game, Math.round(pose.lap), front);
       const corner = (a: number, b: number) => camera.project(point.copy(middle).addScaledVector(right, (a * width) / 2).addScaledVector(up, (b * height) / 2));

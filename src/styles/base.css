@@ -6,6 +6,7 @@
   /* One hundredth of the width of the 16:9 composition: a lower window gets the same picture, smaller. */
   --u: min(1vw, 1.8519svh);
   --left: calc(4.26 * var(--u) + env(safe-area-inset-left));
+  --safe-bottom: env(safe-area-inset-bottom);
   --glide: cubic-bezier(0.3, 0.7, 0.2, 1);
 }
 
@@ -35,7 +36,6 @@ a { color: inherit; }
 @keyframes appear { from { opacity: 0; } }
 /* Nothing plays under the entry: the fades start when the page arrives. */
 .ui:not(.is-waiting) .appear { animation: appear 0.4s 0.1s both; }
-.ui:not(.is-waiting) .appear.is-late { animation-delay: 2s; }
 /* The camera is still on its way: the text comes in as it stops. */
 .ui:not(.is-waiting) .arrives { animation: appear 0.4s 0.35s both; }
 

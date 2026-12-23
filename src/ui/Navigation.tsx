@@ -10,6 +10,20 @@ import { useTag } from './useTag';
 const SECTIONS: Section[] = ['racing', 'orbitarium', 'prompts', 'archive'];
 const to = (place: Place) => formatRoute({ ...getState(), place });
 
+/** The way to the place above, over the name of an open project. An upright or a low window has it in the row at the top,
+ *  and there this one is gone. */
+export function WayUp() {
+  const { t } = useI18n();
+  const up = parentOf(useStore(state => state.place));
+  return (
+    <a className="way-up" href={to(up)}>
+      <Icon name="back" />
+      <span className="hidden">{t.back} </span>
+      {t.places[up]}
+    </a>
+  );
+}
+
 /** The rows of the inner places: the name and the four parts at the top or, in an upright window, the way back at the
  *  top and the parts at the foot, exactly where the opening has them. They stay while the places change. */
 export function Navigation() {
@@ -31,7 +45,7 @@ export function Navigation() {
   }, [home]);
 
   return (
-    <div ref={root} className={`rows ${home ? 'is-home' : ''}`}>
+    <div ref={root} className={`rows ${home ? 'is-home' : up === 'home' ? '' : 'is-deep'}`}>
       <a className="rows__back" data-covers={home ? undefined : 'top'} href={to(up)}>
         <Icon name="back" />
         <span className="hidden">{t.back} </span>

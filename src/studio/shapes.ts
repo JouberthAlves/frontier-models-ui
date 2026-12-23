@@ -5,7 +5,7 @@ type Corner = [r: number, y: number, round?: number];
 
 /** Turned piece: a profile from the bottom to the top whose corners are cut round. Every flat part keeps its own
  *  normal, so an edge shines like an edge. */
-export function turned(corners: Corner[], segments = 96, steps = 4): BufferGeometry {
+function turned(corners: Corner[], segments = 96, steps = 4): BufferGeometry {
   const line: { at: Vector2; normal: Vector2 }[] = [];
   const point = (i: number) => new Vector2(corners[i][0], corners[i][1]);
   const outward = (from: Vector2, to: Vector2) => new Vector2(to.y - from.y, from.x - to.x).normalize();
@@ -65,7 +65,7 @@ export function sweepGeometry(): BufferGeometry {
   });
   return geometryOf(positions, normals, index, uvs);
 }
-export const SWEEP = { from: 7, radius: 6 };
+const SWEEP = { from: 7, radius: 6 };
 
 function geometryOf(positions: number[], normals: number[], index: number[], uvs?: number[]) {
   const geometry = new BufferGeometry();

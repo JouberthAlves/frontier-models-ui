@@ -1,6 +1,6 @@
-import { LinearSRGBColorSpace, Scene, WebGLRenderer, type IUniform } from 'three';
+import { LinearSRGBColorSpace, Scene, WebGLRenderer } from 'three';
 import { orbitArena, racingArena } from '../data/archive';
-import { globeSrc, lapSrc } from '../data/assets';
+import { firstPictures, globeSrc, lapSrc } from '../data/assets';
 import { arenaTracks } from '../data/tracks';
 import { hasGpu } from '../lib/gpu';
 import { photoAt } from '../lib/lap';
@@ -25,9 +25,11 @@ import { PLACES } from './places';
 import type { Kit, StudioPlace } from './places/place';
 import { createPlates } from './plates';
 import { createPose, frontWedge, rest } from './pose';
-import { createFrame, createReport } from './report';
+import { createFrame } from './frame';
+import { createReport } from './report';
 import { createRig } from './rig';
 import { sweepGeometry } from './shapes';
+import { createSheets } from './sheets';
 import { mixShots } from './shots';
 import { createSprings } from './springs';
 import type { EntryPose, Studio, StudioOptions, Target } from './types';
@@ -45,6 +47,8 @@ const density = () => Math.min(Math.max(window.devicePixelRatio || 1, FINE), 2);
 /** Degrees and ms of the greeting of the sun, after the entry. */
 const NOD = { by: 11, ms: 1000 };
 const CRANK_STEP = Math.PI / 4;
+/** ms that the pictures of the place have the connection for themselves. */
+const PATIENCE = 4000;
 
 function createRenderer(canvas: HTMLCanvasElement): WebGLRenderer | null {
   if (!hasGpu()) return null;
@@ -102,6 +106,7 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
       wake();
     }
   };
+  const sheets = createSheets(model, pictures, show);
   const kit: Kit = {
     get view() {
       return view;
@@ -109,7 +114,7 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
     get layout() {
       return layout;
     },
-    pose, camera, lamp, rig, model, materials, light, pictures, show,
+    pose, camera, lamp, rig, model, materials, light, pictures, sheets, show,
     spring: springs.make,
     paper: () => createPaper(materials, plates),
     amount: place => journey.amount(place),
@@ -261,30 +266,27 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
   }
 
   /* ---------- pictures and shaders ---------- */
-  const prepared = new Map<Place, Promise<void>>();
-  /** Everything a place needs, once: its pictures, its pieces, its shaders. */
-  function prepare(name: Place): Promise<void> {
-    const place = of(name);
-    const done = prepared.get(name) ?? Promise.resolve(place.prepare?.()).then(async () => {
-      for (const group of [place.root, place.front]) if (group && renderer && !disposed) await renderer.compileAsync(group, camera.lens, scene);
-      wake();
-    });
-    prepared.set(name, done);
-    return done;
-  }
-  const building = new Map<keyof typeof built, Promise<void>>();
-  function build(set: keyof typeof built): Promise<void> {
-    const make = async () => {
-      if (!renderer || disposed) return;
-      await renderer.compileAsync(materials.rack(set), camera.lens, scene);
-      if (set === 'full') await backdrop?.compile(camera.lens);
-      built[set] = true;
-      wake();
+  const once = <Key>(work: (key: Key) => Promise<void>) => {
+    const done = new Map<Key, Promise<void>>();
+    return (key: Key) => {
+      const known = done.get(key) ?? work(key).then(() => wake());
+      done.set(key, known);
+      return known;
     };
-    const done = building.get(set) ?? make();
-    building.set(set, done);
-    return done;
-  }
+  };
+  /** The shaders of the pieces that only one place has. */
+  const compile = once(async (name: Place) => {
+    const { root, front } = of(name);
+    for (const group of [root, front]) if (group && renderer && !disposed) await renderer.compileAsync(group, camera.lens, scene);
+  });
+  /** Everything a place needs, from the moment somebody points at the way there. */
+  const prepare = (name: Place) => Promise.all([of(name).prepare?.(), compile(name)]);
+  const build = once(async (set: keyof typeof built) => {
+    if (!renderer || disposed) return;
+    await renderer.compileAsync(materials.rack(set), camera.lens, scene);
+    if (set === 'full') await backdrop?.compile(camera.lens);
+    built[set] = true;
+  });
   /** One thing at a time, once the entry is over and whenever the browser has nothing better to do. */
   async function prepareRest() {
     const idle = async () => {
@@ -298,34 +300,36 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
     for (const name of names) {
       await idle();
       if (disposed || !renderer) return;
-      await prepare(name);
+      await compile(name);
     }
   }
 
   async function load(): Promise<void> {
     if (!renderer) return;
-    await Promise.all([
-      pictures.load(globeSrc, texture => {
-        model.paper.uPaper.value = texture;
-        show(model.paper.uAppear);
-      }),
-      ...racingArena.map((run, i) =>
-        pictures.load(lapSrc(run.id), texture => {
-          const uniforms: Record<string, IUniform> = model.rings[i].uniforms;
-          uniforms.uSheet.value = texture;
-          show(uniforms.uAppear);
-        })
-      )
-    ]);
-    if (disposed || !renderer) return;
-    // The shaders are built while the page still shows the entry.
-    if (current().plain) await build('plain');
-    else await Promise.all([build('full'), prepare(view.place)]);
+    const first = firstPictures(view);
+    const all: [src: string, bring: () => Promise<void>][] = [
+      [
+        globeSrc,
+        () =>
+          pictures.load(globeSrc, texture => {
+            model.paper.uPaper.value = texture;
+            show(model.paper.uAppear);
+          })
+      ],
+      ...racingArena.map((run, i): [string, () => Promise<void>] => [lapSrc(run.id), () => sheets.load(i)])
+    ];
+    const bring = (now: boolean) => Promise.all(all.filter(([src]) => first.includes(src) === now).map(([, start]) => start()));
+    const seen = Promise.all([bring(true), of(view.place).prepare?.()]);
+    // The shaders are built while the page still shows the entry, and the pictures are on their way.
+    await Promise.all([build(current().plain ? 'plain' : 'full'), compile(view.place)]);
     if (disposed) return;
     ready = true;
     loop.now();
     wake();
     void prepareRest();
+    // What else is in the picture comes up by itself, after the pictures that the place is made of.
+    void Promise.race([seen, new Promise(resolve => window.setTimeout(resolve, PATIENCE))]).then(() => bring(false));
+    await seen;
   }
 
   function lose(event: Event) {
@@ -345,6 +349,9 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
   return {
     get live() {
       return renderer !== null;
+    },
+    get ready() {
+      return ready;
     },
     update(next, nextLayout) {
       const before = view;
@@ -378,6 +385,7 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
     },
     hint(section) {
       current().hint?.(section);
+      if (section) void prepare(section);
       wake();
     },
     point(target) {

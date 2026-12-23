@@ -16,6 +16,27 @@
 .rows__menu a { padding: 0 max(0.82 * var(--u), 9px); font-size: max(1.5 * var(--u), 17px); letter-spacing: 0; }
 .rows__menu .menu__tag { height: max(2.45 * var(--u), 30px); margin-top: calc(22px - max(1.225 * var(--u), 15px)); border-radius: 8px; transition: transform 0.35s var(--glide), width 0.35s var(--glide); }
 
+/* The way up from an open project, over its name: the point of the arrow is on the line of the column. */
+.way-up { flex: none; display: inline-flex; align-items: center; gap: max(0.22 * var(--u), 3px); height: 44px; margin: 0 0 max(0.1 * var(--u), 0px) -5px; padding-right: 8px; border-radius: 6px; font-size: max(1.25 * var(--u), 17px); font-weight: 685; font-stretch: 74.5%; line-height: 1; white-space: nowrap; text-decoration: none; }
+.way-up .icon { width: max(1.1 * var(--u), 18px); }
+/* Where the planets are at the foot, what stands in the middle of the page starts with it. */
+@media (min-aspect-ratio: 1/1) and (min-height: 560px) {
+  .author .way-up { margin-top: auto; }
+  .author .way-up + .place-title { margin-top: 0; }
+}
+/* A list of names that is open has its own way back, and in these windows it needs the room. */
+@media (max-height: 699.98px) {
+  .is-choosing > .way-up { display: none; }
+  .author.is-choosing .way-up + .place-title { margin-top: auto; }
+}
+/* A low window has no line to spare in the column: there the way up takes the place of the name of the site. */
+@media (max-height: 559.98px) and (min-aspect-ratio: 1/1) {
+  .way-up { display: none; }
+  .rows.is-deep { align-items: center; }
+  .rows.is-deep .rows__name { display: none; }
+  .rows.is-deep .rows__back { display: inline-flex !important; gap: 4px; margin-left: -6px; padding-right: 6px; border-radius: 6px; font-size: max(1.7 * var(--u), 19px); font-weight: 685; font-stretch: 74.5%; }
+}
+
 /* The opening again, from another place: its words come when the model has left the room they need. */
 .was-inside .ui .home :is(.title, .home__line, .menu, .home__helper) { animation: appear 0.4s 0.45s both; }
 .was-inside .ui .crank .tag { animation-delay: 0.9s; }
@@ -25,13 +46,13 @@
 }
 
 @media (max-aspect-ratio: 1/1) {
-  :root { --strip: calc(max(1.4svh, 10px) + max(5svh, 48px) + env(safe-area-inset-bottom)); }
+  :root { --strip: calc(max(1.4svh, 10px) + max(5svh, 48px) + var(--safe-bottom)); }
   .rows { position: static; display: block; transition: none; }
   .rows.is-home { transition: none; }
-  .rows__name { display: none !important; }
+  .rows__name, .way-up { display: none !important; }
   .rows__back { position: absolute; left: calc(var(--left) - 8px); top: calc(var(--line) - 22px); display: inline-flex !important; gap: 4px; padding: 0 12px 0 4px; border-radius: 6px; font-size: clamp(17px, 2.6vw, 24px); font-weight: 685; font-stretch: 74.5%; }
   /* The menu of the opening, to the px. */
-  .rows__menu { position: absolute; left: calc(var(--left) - 12px); right: calc(var(--left) - 12px); bottom: calc(max(1.4svh, 10px) + env(safe-area-inset-bottom)); }
+  .rows__menu { position: absolute; left: calc(var(--left) - 12px); right: calc(var(--left) - 12px); bottom: calc(max(1.4svh, 10px) + var(--safe-bottom)); }
   .rows__menu a { height: max(5svh, 48px); padding: 0 12px; font-size: clamp(17px, 4.5vw, 32px); letter-spacing: -0.003em; }
   .rows__menu .menu__tag { height: max(5svh, 48px); margin-top: 0; border-radius: 10px; }
   .rows:not(.is-home) .menu__tag { animation: appear 0.15s both; }

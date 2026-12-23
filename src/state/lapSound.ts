@@ -6,7 +6,15 @@ import { getState, subscribe } from './store';
 // One lap of sound at a time, only by click. Leaving the game stops it.
 let lap: { game: number; audio: HTMLAudioElement } | null = null;
 let playing: number | null = null;
+let failed: number | null = null;
 const listeners = new Set<() => void>();
+
+const listen = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
 
 function tell(game: number | null) {
   if (game === playing) return;
@@ -21,7 +29,15 @@ function stop() {
   tell(null);
 }
 
+/** The sound did not come: the button says so, and offers another try. */
+function fail(game: number) {
+  stop();
+  failed = game;
+  listeners.forEach(listener => listener());
+}
+
 function open(game: number, from: number) {
+  failed = null;
   const audio = new Audio(audioSrc(racingArena[game].id));
   audio.addEventListener('loadedmetadata', () => {
     audio.currentTime = from * audio.duration;
@@ -32,7 +48,7 @@ function open(game: number, from: number) {
   on('play', () => tell(game));
   on('pause', () => tell(null));
   on('ended', stop);
-  on('error', stop);
+  on('error', () => fail(game));
   return { game, audio };
 }
 
@@ -46,7 +62,7 @@ export function toggleLap(game: number, from = 0) {
   }
   const { audio } = lap;
   // A pause during the download also rejects: that one is not a failure.
-  audio.play().catch((error: DOMException) => error.name !== 'AbortError' && lap?.audio === audio && stop());
+  audio.play().catch((error: DOMException) => error.name !== 'AbortError' && lap?.audio === audio && fail(game));
 }
 
 /** How much of the lap has been heard, 0 to 1. */
@@ -56,16 +72,9 @@ export function seekLap(fraction: number) {
 }
 
 /** Game whose lap is playing, or null. */
-export const useLapSound = () =>
-  useSyncExternalStore(
-    listener => {
-      listeners.add(listener);
-      return () => {
-        listeners.delete(listener);
-      };
-    },
-    () => playing
-  );
+export const useLapSound = () => useSyncExternalStore(listen, () => playing);
+/** Game whose sound did not load, or null. */
+export const useLapFailed = () => useSyncExternalStore(listen, () => failed);
 
 subscribe(() => {
   const { place, game } = getState();

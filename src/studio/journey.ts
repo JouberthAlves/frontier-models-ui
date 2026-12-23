@@ -46,4 +46,3 @@ export function createJourney(parentOf: (place: Place) => Place | undefined, pla
     }
   };
 }
-export type Journey = ReturnType<typeof createJourney>;

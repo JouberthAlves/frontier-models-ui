@@ -18,7 +18,8 @@ const sameTarget = (a: Target | null, b: Target | null) =>
   a?.kind === b?.kind && (!a || !b || JSON.stringify(a) === JSON.stringify(b));
 
 interface InputOptions {
-  canvas: HTMLCanvasElement;
+  /** What the pointer moves over: the canvas or, in the still version, its photos. */
+  canvas: HTMLElement;
   /** What is under a px of the page. */
   at(x: number, y: number): Target;
   /** Takes a piece in the hand, where the pointer went down. */

@@ -27,5 +27,10 @@ export default tseslint.config(
       sourceType: 'module',
       globals: globals.node
     }
+  },
+  {
+    // Parts of these run inside a browser: the pages of the projects, and of this site.
+    files: ['scripts/shots/**/*.mjs', 'scripts/lib/{planet,still}*.mjs', 'scripts/planet-maps.mjs', 'scripts/still.mjs', 'scripts/og.mjs'],
+    languageOptions: { globals: globals.browser }
   }
 );

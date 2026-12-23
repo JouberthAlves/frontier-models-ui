@@ -1,6 +1,6 @@
 import { Group, Matrix3, Matrix4, Mesh, Quaternion, Vector2, Vector3, type Texture } from 'three';
 import { orbitArena } from '../../data/archive';
-import { poseOf } from '../../data/poses';
+import { inkOf as inkFor, poseOf } from '../../data/poses';
 import type { Body } from '../../state/store';
 import { mix, RAD, smooth } from '../../lib/math';
 import { PLACE } from '../glsl/light';
@@ -9,6 +9,7 @@ import { COATS } from '../materials';
 import { CUP } from '../measures';
 import { globeGeometry, ribsGeometry } from '../shapes';
 import { axesOf } from '../shots';
+import type { LargeMap } from './largeMaps';
 import type { Kit } from './place';
 
 /** How the camera of an open planet looks at it: the poses were measured from there. */
@@ -28,13 +29,7 @@ export interface Print {
   maps: [Texture | null, Texture | null];
 }
 
-/** How light and how contrasted a map is printed where the lamp of the table would drown it or wash it out. All the
- *  others go as they are. */
-const INK: Record<string, [light: number, contrast: number]> = {
-  'opus-5.6-source mars': [1.35, 0.94],
-  'sonnet-5.6-source earth': [1, 1.22]
-};
-const inkOf = (author: number, body: Body) => INK[`${orbitArena[author].id} ${body}`] ?? [1, 1];
+const inkOf = (author: number, body: Body) => inkFor(orbitArena[author].id, body);
 
 const { right, up, back } = axesOf(VIEW.az, VIEW.el);
 const fromView = new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(right, up, back));
@@ -94,6 +89,9 @@ export function createPlanet(kit: Kit) {
     uWasOther: { value: null as Texture | null },
     uNow: { value: null as Texture | null },
     uNowOther: { value: null as Texture | null },
+    uNowLarge: { value: null as Texture | null },
+    uNowOtherLarge: { value: null as Texture | null },
+    uLarge: { value: new Vector2() },
     uWasTurn: { value: new Matrix3() },
     uNowTurn: { value: new Matrix3() },
     uWasInk: { value: new Vector2(1, 1) },
@@ -119,9 +117,18 @@ export function createPlanet(kit: Kit) {
   const basis = new Matrix4();
   const [side, top, front, size] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
 
-  function print(which: 'Was' | 'Now', { maps, body, left, right }: Print, turn: Quaternion) {
-    uniforms[`u${which}`].value = maps[0];
-    uniforms[`u${which}Other`].value = maps[1] ?? maps[0];
+  /** `large`: the same maps at twice the size, for each side, as far as they are there. */
+  function print(which: 'Was' | 'Now', { maps, body, left, right }: Print, turn: Quaternion, large: (LargeMap | null)[]) {
+    // Once it is all there, or something else is coming over it, the large one is the map.
+    const whole = large.map(map => (map && (which === 'Was' || map.shown.value === 1) ? map.texture : null));
+    uniforms[`u${which}`].value = whole[0] ?? maps[0];
+    uniforms[`u${which}Other`].value = whole[1] ?? maps[1] ?? maps[0];
+    if (which === 'Now') {
+      const [mine, other] = large.map((map, i) => (map?.texture && !whole[i] ? map.shown.value : 0));
+      uniforms.uLarge.value.set(mine, other);
+      uniforms.uNowLarge.value = mine ? (large[0]?.texture ?? null) : null;
+      uniforms.uNowOtherLarge.value = other ? (large[1]?.texture ?? null) : null;
+    }
     uniforms[`u${which}Ink`].value.set(...inkOf(left, body));
     uniforms[`u${which}OtherInk`].value.set(...inkOf(right ?? left, body));
     uniforms[`u${which}Turn`].value.setFromMatrix4(spin.makeRotationFromQuaternion(turn)).transpose();
@@ -132,6 +139,10 @@ export function createPlanet(kit: Kit) {
     /** To the right of the picture, as seen from the middle of the globe. */
     side,
     print,
+    /** Nothing is being wiped: a map that was let go would be sent to the GPU again just for being named. */
+    forget() {
+      uniforms.uWas.value = uniforms.uWasOther.value = null;
+    },
     /** Puts everything in place for this camera. `swept` and `divide`: angles of the two ribs, or null. */
     write(form: Matrix3, middle: Vector3, uncovered: boolean, swept: number | null, divide: number | null) {
       const eye = kit.camera.lens.position;
@@ -165,4 +176,3 @@ export function createPlanet(kit: Kit) {
     }
   };
 }
-export type Planet = ReturnType<typeof createPlanet>;

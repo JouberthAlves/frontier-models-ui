@@ -6,8 +6,9 @@ import { THICK } from '../paper';
 import { hitPaper } from '../pick';
 import { part } from '../pose';
 import { writeSlab } from '../report';
-import { box, shotOf, standOf, windowOf, type Stance } from '../shots';
+import { box, clearShot, shotOf, standOf, windowOf, type Stance } from '../shots';
 import type { Layout, Rect } from '../types';
+import { leaningRings, outlineOf } from './frame';
 import { leads } from './leads';
 import type { PlaceMaker } from './place';
 
@@ -18,6 +19,8 @@ const LYING = stance(BESIDE);
 /** Over them, in an upright window: the globe and its rings come up from behind the paper. Any smaller, and the table
  *  would end inside the picture. */
 const UPRIGHT = stance(OVER);
+/** How much higher the rings go, to let the sheets out. */
+const RAISED = 0.3;
 /** The room a sheet has in the drawer, and how far to each side of its middle it lies. */
 const TRAY = { width: 0.5, height: 0.66, aside: 0.27 };
 /** From the lens to the sheets held up in front: as a share of the way to the model, which clears the rings, or of the
@@ -26,7 +29,7 @@ const DEPTH = { model: 0.68, table: 0.95 };
 /** Degrees of the one in front, and of the one behind it. */
 const TURNS = [0.6, -1.1];
 /** How much of the one behind shows over the one in front, where its name is: px, the same as `--peek` in prompts.css. */
-export const peekOf = ({ width, height }: Layout) => Math.max(44, 3.6 * Math.min(width / 100, height / 54));
+const peekOf = ({ width, height }: Layout) => Math.max(44, 3.6 * Math.min(width / 100, height / 54));
 /** How far it is to the right, in peeks. */
 const ASIDE = 0.45;
 /** Air between two sheets on the pile. */
@@ -55,7 +58,8 @@ export const prompts: PlaceMaker = kit => {
     const free = windowOf(layout);
     if (free.x > 0.08 * layout.width) return shotOf(LYING, layout);
     // Over the sheets what is free ends at the one behind.
-    return shotOf(UPRIGHT, layout, { ...free, h: free.h - peekOf(layout) });
+    const over = shotOf(UPRIGHT, layout, { ...free, h: free.h - peekOf(layout) });
+    return clearShot(over, layout, [leaningRings(RAISED)], outlineOf(over, [1, 1]));
   }
   /** Where they are held: in front of the camera of this place, and there they stay while the camera comes or goes. */
   function hold(layout: Layout) {
@@ -83,7 +87,7 @@ export const prompts: PlaceMaker = kit => {
     },
     pose(pose, amount) {
       pose.drawer = mix(pose.drawer, 1, part(amount, 0.05, 0.6));
-      for (const ring of pose.rings) ring.height += 0.3 * part(amount, 0, 0.6);
+      for (const ring of pose.rings) ring.height += RAISED * part(amount, 0, 0.6);
     },
     arrange(amount) {
       const { model, pose } = kit;

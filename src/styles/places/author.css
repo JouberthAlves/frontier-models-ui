@@ -36,5 +36,6 @@ p.author__turn { display: flex; align-items: center; min-height: 44px; }
   .author .author__line { margin-top: 6px; }
   p.author__turn { min-height: 36px; }
   .author.is-choosing :is(.author__line, .author__turn) { display: none; }
-  .author .names.is-small { display: grid; grid-template: repeat(3, auto) / repeat(2, max-content); grid-auto-flow: column; column-gap: 16px; }
+  .author .names.is-small { display: grid; grid-template: repeat(3, auto) / repeat(2, minmax(0, max-content)); grid-auto-flow: column; column-gap: 12px; margin-right: -10px; }
+  .author .names.is-small [data-item] { padding: 0 10px; font-size: clamp(18px, 5vw, 36px); }
 }

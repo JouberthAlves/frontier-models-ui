@@ -1,5 +1,5 @@
 /* The globe with its authors: #/orbitarium. */
-.orbitarium__title { font-size: max(1.49 * var(--u), 16px); font-weight: 420; line-height: 1.25; letter-spacing: 0.012em; }
+.orbitarium__title { font-size: max(1.49 * var(--u), 16px); font-weight: 420; line-height: 1.25; letter-spacing: 0.012em; white-space: nowrap; }
 .orbitarium .names { margin: calc(1.5 * var(--u)) 0 0 calc(-1.05 * var(--u)); }
 .orbitarium .actions { margin-top: calc(1.9 * var(--u)); }
 /* On a large screen they grow with the letters around them. */
@@ -22,8 +22,10 @@
   .orbitarium .actions { margin-top: 12px; }
 }
 @media (max-aspect-ratio: 1/1) {
-  .orbitarium__title { font-size: clamp(16px, 2.6vw, 24px); }
-  .orbitarium .names { display: grid; grid-template: repeat(3, auto) / repeat(2, max-content); grid-auto-flow: column; justify-content: space-between; align-self: stretch; margin: max(0.9svh, 6px) -10px 0; --row: max(5svh, 44px); }
+  .orbitarium__title { font-size: clamp(16px, 2.6vw, 24px); white-space: normal; text-wrap: balance; }
+  /* Two columns as wide as their names, down to what the page has: past it a long name goes on two lines. */
+  .names [data-item] { max-width: 100%; text-align: left; white-space: normal; text-wrap: balance; }
+  .orbitarium .names { display: grid; grid-template: repeat(3, auto) / repeat(2, minmax(0, max-content)); grid-auto-flow: column; justify-content: space-between; align-self: stretch; margin: max(0.9svh, 6px) -10px 0; --row: max(5svh, 44px); }
   .orbitarium .names [data-item] { padding: 0 10px; font-size: clamp(18px, 5vw, 36px); }
   .orbitarium .actions { margin-top: max(1.2svh, 8px); }
 }

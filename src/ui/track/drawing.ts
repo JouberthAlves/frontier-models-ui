@@ -1,5 +1,6 @@
 // "Each one invented a track": the real circuits at the same scale. The chosen one is a photo of its own
 // game cut out in the shape of the circuit; the dot runs the lap tied to the rings.
+import { isGenerous } from '../../lib/connection';
 import { fractionAt } from '../../lib/lap';
 import { mod } from '../../lib/math';
 import { prefersReducedMotion } from '../../lib/motion';
@@ -144,7 +145,7 @@ export function createTrack({ game, onPick, onPoint }: TrackOptions) {
       prints.splice(0, prints.indexOf(print)).forEach(older => older.image.remove());
     }, PHOTO_FADE + 20);
     // The buttons lead to the ones beside it: their photos come before the hand does.
-    for (const by of [1, -1]) void photoOf(mod(index + by, shapes.length));
+    if (isGenerous()) for (const by of [1, -1]) void photoOf(mod(index + by, shapes.length));
   }
 
   function choose(index: number) {

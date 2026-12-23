@@ -59,7 +59,7 @@ function bSpline(P) {
 }
 
 /** Zone starts as control-point indexes (or metres), in the shape each model used. */
-function zoneStarts(json, points, len, at) {
+function zoneStarts(json, len, at) {
   const zones = json.zones;
   if (!zones) {
     // Every control point carries its zone name.
@@ -94,7 +94,7 @@ export function readTrack(runId, text) {
   const len = s[line.length];
   const at = index => s[Math.min(line.length, Math.round(index * STEPS))] / len;
 
-  const starts = zoneStarts(json, points, len, at);
+  const starts = zoneStarts(json, len, at);
   if (starts.length !== 4 || starts.some(v => !Number.isFinite(v))) throw new Error(`${runId}: could not read the 4 zones`);
 
   const p = [];

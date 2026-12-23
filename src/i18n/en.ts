@@ -1,5 +1,6 @@
 import * as archive from './archive';
 import * as author from './author';
+import * as guide from './guide';
 import * as orbitarium from './orbitarium';
 import * as prompts from './prompts';
 import * as race from './race';
@@ -13,7 +14,9 @@ const inDegrees = (angle: number) => `${angle} ${Math.abs(angle) === 1 ? 'degree
 export const en: Dict = {
   meta: {
     title: 'Frontier Models: racing games and solar systems made by AI',
-    description: 'Racing games and interactive solar systems that AI models built from two prompts. Open, play and compare each project.'
+    description: 'Racing games and interactive solar systems that AI models built from two prompts. Open, play and compare each project.',
+    image: (wedges, rings) => `Scale model on an orange table: a globe of ${wedges} wedges, ${rings} rings of photos and a crank with a red grip.`,
+    here: 'In English'
   },
   places: { home: 'Frontier Models', racing: 'Racing', orbitarium: 'Orbitarium', prompts: 'Prompts', archive: 'Archive' },
   sections: 'Site sections',
@@ -23,8 +26,13 @@ export const en: Dict = {
   entry: {
     count: (arrived, total) => `${arrived} of ${total} images`
   },
+  notice: {
+    still: 'These are photos. With graphics acceleration on in the browser, the globe moves.',
+    reduced: 'Your system asks for less motion, so the globe does not turn by itself.',
+    close: 'Close the notice'
+  },
   sliders: {
-    globe: 'Turn the globe: author in front',
+    globe: 'Turn the globe: AI model in front',
     rings: 'Turn the rings: position on the lap',
     at: (zone, photo, total) => `${zone}, photo ${photo} of ${total}`,
     light: 'Move the light around the table',
@@ -40,13 +48,12 @@ export const en: Dict = {
   },
   home: {
     line: projects => `Two prompts, ${projects}\u00a0projects.`,
-    racing: games => `${inWords(games)} games, one on each ring.`,
-    orbitarium: authors => `${inWords(authors)} Solar Systems, one on each wedge.`,
-    prompts: 'The text the models receive.',
-    archive: 'Older versions and room for the next ones.',
+    racing: games => `${inWords(games)} racing games made by AI, one on each ring.`,
+    orbitarium: authors => `${inWords(authors)} Solar Systems made by AI, one on each wedge.`,
+    prompts: 'What the AI models were asked for.',
+    archive: 'The projects that are not on the globe or the rings.',
     crank: 'Turn',
-    crankLabel: 'Turn the crank',
-    light: 'Drag the table to move the light'
+    crankLabel: 'Turn the crank'
   },
   racing: racing.en,
   race: race.en,
@@ -64,5 +71,6 @@ export const en: Dict = {
     stop: 'Stop comparing'
   },
   prompts: prompts.en,
-  archive: archive.en
+  archive: archive.en,
+  guide: guide.en
 };

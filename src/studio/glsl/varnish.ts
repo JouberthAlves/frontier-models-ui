@@ -16,6 +16,10 @@ float reached(float facing) {
   return 1.13 * pow(min(lit, 1.), 1.6);
 }
 
+// What the lit table gives to the side that the lamp leaves in the dark. With the lamp in its place it is nothing.
+uniform vec4 uCard;        // the way it comes from, and how much
+vec3 cardLight(vec3 n) { float open = .5 + .5 * dot(n, uCard.xyz); return vec3(1.08, .94, .72) * (uCard.w * open * open); }
+
 // Shadow of a rib at a distance along the paper, positive to the side where side, the way to the lamp, is positive.
 float ribLight(float rib, float side, float facing) {
   float reach = ${f(RIB.height)} * abs(side) / max(facing, .12);

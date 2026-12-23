@@ -1,0 +1,29 @@
+/* The line at the foot, on a cream tag: in the Orbitarium the dark rings lie there, and ink alone would not read. While
+   it is open the page ends above it, as in a window that much lower, and only the picture goes on under it. */
+.has-notice {
+  --u: min(1vw, 1.8519svh - 0.018519 * var(--notice));
+  --safe-bottom: 0px;
+}
+/* A low window is out of width before it is out of height: narrower columns would break their lines. */
+@media (max-height: 559.98px) and (min-aspect-ratio: 1/1) {
+  .has-notice { --u: min(1vw, 1.8519svh); }
+}
+.has-notice .ui { bottom: var(--notice); overflow: visible; contain: layout; }
+.has-notice .studio { height: calc(100% + var(--notice)); }
+
+/* 44 px to press, and a tag as low as the others. */
+.notice { position: absolute; left: calc(var(--left) + 0.34 * var(--u) - 0.8em); top: 100%; display: flex; align-items: center; max-width: calc(100% - 2 * (var(--left) + 0.34 * var(--u) - 0.8em)); min-height: 50px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); font-size: max(1.05 * var(--u), 15px); font-weight: 480; line-height: 1.22; }
+.notice::before { content: ''; position: absolute; inset: 5px 0 calc(11px + env(safe-area-inset-bottom)); border-radius: 8px; background: var(--cream); }
+.notice p { position: relative; padding: 8px 2px 8px 0.8em; text-wrap: balance; }
+.notice button { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; }
+.notice button:focus-visible { outline-offset: -9px; box-shadow: none; }
+.notice .icon { width: 16px; }
+
+@media (max-aspect-ratio: 1/1) {
+  .notice { left: calc(var(--left) - 8px); max-width: calc(100% - 2 * (var(--left) - 8px)); font-size: clamp(15px, 2.2vw, 20px); }
+}
+/* The drawing of the circuit gives the height back: it is the tallest thing of its column. The buttons stay on one line. */
+@media (min-height: 560px) and (min-aspect-ratio: 1/1) {
+  .has-notice .racing .track { width: min(30 * var(--u), 52svh - 1.2 * var(--notice)); }
+  .has-notice .racing .actions { width: max-content; }
+}

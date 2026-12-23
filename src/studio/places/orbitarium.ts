@@ -14,7 +14,8 @@ export const OPEN = 0.09;
 const CLOSE = box(3.3, 2.95, 0.5, 0.5);
 const SHOT: Closeup = {
   beside: { az: -0.2, el: 0.3, target: [0, 0, 0], wide: CLOSE, tall: CLOSE },
-  over: { el: 0.2, top: axisOf(LEAN).multiplyScalar(AXIS.half), radius: 1 }
+  over: { el: 0.2, top: axisOf(LEAN).multiplyScalar(AXIS.half), radius: 1 },
+  reach: [1.02, 1.02]
 };
 /** On their way they open more, to pass the grip of the crank. */
 const PASS = 0.2;
@@ -33,6 +34,30 @@ export const orbitarium: PlaceMaker = kit => {
   let near = '';
   /** The large paper of the globe, once it came. */
   const fine = { value: 0 };
+  let asked = false;
+  function fetchFine() {
+    if (!fineGlobeSrc || asked) return;
+    asked = true;
+    void kit.pictures.load(
+      fineGlobeSrc,
+      texture => {
+        kit.model.paper.uFine.value = texture;
+        kit.show(fine);
+      },
+      { sharp: true }
+    );
+  }
+  /** Together they take 55 MB of the GPU, and no other place shows them. */
+  function release() {
+    if (near) kit.pictures.release(near);
+    near = '';
+    if (!fineGlobeSrc) return;
+    asked = false;
+    fine.value = 0;
+    kit.model.paper.uFineThere.value = 0;
+    kit.model.paper.uFine.value = null;
+    kit.pictures.release(fineGlobeSrc);
+  }
 
   function fetchNear() {
     window.clearTimeout(warm);
@@ -60,16 +85,8 @@ export const orbitarium: PlaceMaker = kit => {
       held = false;
       window.clearTimeout(warm);
     },
-    async prepare() {
-      if (!fineGlobeSrc) return;
-      await kit.pictures.load(
-        fineGlobeSrc,
-        texture => {
-          kit.model.paper.uFine.value = texture;
-          kit.show(fine);
-        },
-        { sharp: true }
-      );
+    prepare: async () => {
+      if (fineGlobeSrc && kit.amount('orbitarium') < 1) kit.pictures.expect(fineGlobeSrc);
     },
     step() {
       if (kit.view.place !== 'orbitarium') return false;
@@ -89,11 +106,13 @@ export const orbitarium: PlaceMaker = kit => {
       }
     },
     arrange(amount) {
+      // After the usual one, and not for who is looking at an open planet.
+      if (amount === 1 && kit.view.place === 'orbitarium' && kit.model.paper.uPaper.value) fetchFine();
       // The other places keep the paper of the opening: it does not get sharper at once when a journey starts.
       kit.model.paper.uFineThere.value = fine.value * part(amount, 0.2, 0.9);
     },
     write(_, amount) {
-      if (!amount) kit.model.paper.uFineThere.value = 0;
+      if (!amount) release();
     },
     grab(target) {
       held = target.kind === 'wedge' || target.kind === 'crank';

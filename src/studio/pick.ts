@@ -89,9 +89,14 @@ export function createPick(camera: Camera, light: LightUniforms, pose: Pose) {
   function rings(offer: Offer) {
     const gap = (RING.pitch - RING.width) / 2;
     for (let i = 0; i < RINGS; i++) {
-      const { t, r, angle } = onPlane(light.uRing.value[i].x);
+      const height = light.uRing.value[i].x;
+      const { raised } = pose.rings[i];
       const [inner, outer] = ringEdges(pose, i);
-      if (r > inner - gap && r < outer + gap) offer(t, () => ({ kind: 'ring', index: i, photo: photoUnder(pose, i, angle) }));
+      // A ring that rises under the pointer still answers where it lay: it must not slip away from the hand.
+      for (const level of raised ? [height, height - raised] : [height]) {
+        const { t, r, angle } = onPlane(level);
+        if (r > inner - gap && r < outer + gap) offer(t, () => ({ kind: 'ring', index: i, photo: photoUnder(pose, i, angle) }));
+      }
       if (pose.rings[i].stand > 0) onWall(i, offer);
     }
   }

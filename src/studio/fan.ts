@@ -10,7 +10,7 @@ export const SOFT = 0.03;
 
 /** The four numbers of a fan: room of a photo in front (1: as if all shared the ring evenly), share of half the lap
  *  where the front ends, how much it closes there, and what that adds at the very front. */
-export type Fan = [room: number, end: number, close: number, first: number];
+type Fan = [room: number, end: number, close: number, first: number];
 
 const ramp = (t: number) => (t + Math.hypot(t, SOFT)) / 2;
 

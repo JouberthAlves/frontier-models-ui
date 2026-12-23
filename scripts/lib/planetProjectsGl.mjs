@@ -1,4 +1,4 @@
-/* global window, __app, __orbit */
+/* global __app, __orbit */
 // The two solar systems drawn with three.js. Their own material is laid on a sheet and drawn by their own renderer, tone
 // curve included, so what comes back is already a picture. `slant`: see planetSkins.mjs.
 

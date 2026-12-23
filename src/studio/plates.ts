@@ -5,7 +5,7 @@ import { LAMP, type LightUniforms } from './lamp';
 import { FLOOR, PLATES } from './measures';
 
 /** A flat paper that throws a shadow. Its mesh says where it is; its size is in units of the mesh. */
-export interface Plate {
+interface Plate {
   mesh: Mesh;
   width: number;
   height: number;

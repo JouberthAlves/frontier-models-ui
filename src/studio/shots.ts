@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import { clamp01, mix } from '../lib/math';
+import { clearWords, type Move, type Outline } from './clear';
 import type { Layout, Rect } from './types';
 
 /** A long lens, as in the photo of a product: degrees from the bottom of the page to the top. */
@@ -119,6 +120,50 @@ export function standOf(shot: Shot, { width, height }: { width: number; height: 
       .addScaledVector(right, ((x - width / 2) * depth - (shot.x - width / 2) * distance) / focal)
       .addScaledVector(up, ((height / 2 - y) * depth - (height / 2 - shot.y) * distance) / focal);
   return { back, right, up, focal, distance, eye: at(width / 2, height / 2, 0, new Vector3()), at };
+}
+
+/** Where a shot puts points of the studio on the page, one after the other: x, y, x, y... */
+function seenIn({ az, el, target, x, y, scale }: Shot, { width, height }: { width: number; height: number }, points: Vector3[]): Outline {
+  const { back, right, up } = axesOf(az, el);
+  const focal = focalOf(height);
+  const distance = focal / scale;
+  const [across, above, way] = [(x - width / 2) * distance, (height / 2 - y) * distance, new Vector3()];
+  return points.flatMap(point => {
+    const depth = Math.max(0.1, distance - way.subVectors(point, target).dot(back));
+    return [width / 2 + (focal * way.dot(right) + across) / depth, height / 2 - (focal * way.dot(up) + above) / depth];
+  });
+}
+/** Every other number, from the first or from the second. */
+const every = (line: Outline, from: 0 | 1) => line.filter((_, i) => i % 2 === from);
+
+/** What was found for the words of a page: a place asks on every frame. */
+const found = new WeakMap<Rect[], Map<string, Move>>();
+
+/** The same shot, moved as little as it takes for no word of the page to lie on the model. `dark`: closed convex lines
+ *  around its dark pieces. `kept`: points that stay in the window, and out of the text beside the model. */
+export function clearShot(shot: Shot, layout: Layout, dark: Vector3[][], kept: Vector3[]): Shot {
+  const { width, height, words } = layout;
+  const free = windowOf(layout);
+  const moved = ({ x, y, k }: Move): Shot => ({ ...shot, x: shot.x + x, y: shot.y + y, scale: shot.scale * k });
+  const answers = found.get(words) ?? new Map<string, Move>();
+  found.set(words, answers);
+  const asked = [shot.el, shot.x, shot.y, shot.scale, free.y, width, height].join();
+  const move =
+    answers.get(asked) ??
+    clearWords({
+      dark: dark.map(points => (move: Move) => seenIn(moved(move), layout, points)),
+      kept(move) {
+        const line = seenIn(moved(move), layout, kept);
+        const [xs, ys] = [every(line, 0), every(line, 1)];
+        const [x, y] = [Math.min(...xs), Math.min(...ys)];
+        return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+      },
+      room: { x: free.x, y: free.y, w: width - free.x, h: height - free.y },
+      words,
+      height
+    });
+  answers.set(asked, move);
+  return moved(move);
 }
 
 /** Points around the axis of the model, to fit in a shot. */

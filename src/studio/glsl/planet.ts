@@ -12,6 +12,8 @@ ${LIGHT}
 ${SEEN}
 ${VARNISH}
 uniform sampler2D uWas, uWasOther, uNow, uNowOther;
+uniform sampler2D uNowLarge, uNowOtherLarge;
+uniform vec2 uLarge;                  // how much of those two shows: they come up over the usual ones
 uniform mat3 uWasTurn, uNowTurn;      // from the studio to the planet: y is its north, z the middle of its map
 uniform vec2 uWasInk, uWasOtherInk, uNowInk, uNowOtherInk;  // how light and how contrasted each one is printed
 uniform float uSweep;                 // angle the rib reached: to its left it is NOW
@@ -54,7 +56,11 @@ void main() {
 
   bool now = at < uSweep, other = at > uDivide;
   vec3 ink;
-  if (now) ink = other ? surface(uNowOther, uNowTurn, uNowOtherInk, s, sx, sy) : surface(uNow, uNowTurn, uNowInk, s, sx, sy);
+  if (now) {
+    ink = other ? surface(uNowOther, uNowTurn, uNowOtherInk, s, sx, sy) : surface(uNow, uNowTurn, uNowInk, s, sx, sy);
+    float large = other ? uLarge.y : uLarge.x;
+    if (large > 0.) ink = mix(ink, other ? surface(uNowOtherLarge, uNowTurn, uNowOtherInk, s, sx, sy) : surface(uNowLarge, uNowTurn, uNowInk, s, sx, sy), large);
+  }
   else ink = other ? surface(uWasOther, uWasTurn, uWasOtherInk, s, sx, sy) : surface(uWas, uWasTurn, uWasInk, s, sx, sy);
 
   // The nearest rib, positive when it stands to the right of the picture.
@@ -81,7 +87,7 @@ void main() {
   float foot = length(vec2(length(vAt.xz) - ${f(CUP.radius)}, vAt.y - ${f(CUP.y)}));
   float dip = groove(rib) * (1. - uCup.z * .55 * exp(-foot * 13.));
   vec3 sun = uSun * (ray.power * uDay * reached(facing) * shade);
-  vec3 room = fill(n) + bounce(vAt, n) * 1.12;
+  vec3 room = fill(n) + bounce(vAt, n) * 1.12 + cardLight(n);
 
   /* ---------- varnish ---------- */
   vec3 rough = roughened(n, east, north, skin, wave);

@@ -1,9 +1,10 @@
 // Turns the masters of a game into the files of the site.
 //
 //   node scripts/shots/publish.mjs <runId> --masters <folder> [--cover <picture>]
+//   node scripts/shots/publish.mjs <runId> --sheet 720      only that sheet, from the photos that are already here
 //
 //   public/laps/<runId>/<0-39>.webp        the photos of the lap, 1920 wide
-//   public/laps/<runId>-{2400,1200}.webp   the same 40 in one sheet, 5 x 8, laid out as in scripts/sync.mjs
+//   public/laps/<runId>-{2400,1200,720}.webp   the same 40 in one sheet, 5 x 8, laid out as in scripts/sync.mjs
 //   public/covers/<runId>.webp             the picture inside the drawing of the circuit, 2560 wide
 //
 // scripts/sync.mjs leaves the photos of a run alone when it has a file in this folder.
@@ -16,22 +17,25 @@ import { lapStops, parseArgs } from './lib.mjs';
 
 const PUBLIC = resolve(dirname(fileURLToPath(import.meta.url)), '../../public');
 const COLS = 5;
+/** px across: rows of photos that stand, rings that lie down, and the same on a phone. */
+const SHEETS = [2400, 1200, 720];
 const runId = process.argv[2];
 const args = parseArgs(process.argv.slice(3));
 
 const scaled = (file, width, height) => sharp(file).flatten({ background: '#000' }).resize(width, height, { fit: 'cover', kernel: 'lanczos3' });
 
-async function sheet(files, width, height, sigma) {
+async function sheet(files, size) {
+  const width = size / COLS;
+  const height = (width * 9) / 16;
   const cells = await Promise.all(files.map(async (file, i) => ({
-    input: await scaled(file, width, height).sharpen({ sigma, m1: 0.4, m2: 1.2 }).png().toBuffer(),
+    input: await scaled(file, width, height).sharpen({ sigma: 0.6, m1: 0.4, m2: 1.2 }).png().toBuffer(),
     left: (i % COLS) * width,
     top: Math.floor(i / COLS) * height
   })));
-  const size = { width: COLS * width, height: (files.length / COLS) * height };
-  await sharp({ create: { ...size, channels: 3, background: '#000' } })
+  await sharp({ create: { width: size, height: (files.length / COLS) * height, channels: 3, background: '#000' } })
     .composite(cells)
     .webp({ quality: 80, effort: 6 })
-    .toFile(join(PUBLIC, 'laps', `${runId}-${size.width}.webp`));
+    .toFile(join(PUBLIC, 'laps', `${runId}-${size}.webp`));
 }
 
 if (args.masters) {
@@ -45,10 +49,11 @@ if (args.masters) {
     await scaled(file, 1920, 1080).webp({ quality: Number(args.quality ?? 76), effort: 6 }).toFile(out);
     bytes += statSync(out).size;
   }
-  await sheet(files, 480, 270, 0.6);
-  await sheet(files, 240, 135, 0.6);
+  for (const size of SHEETS) await sheet(files, size);
   console.log(`${runId}: ${files.length} photos, ${(bytes / 1e6).toFixed(1)} MB, ${Math.round(bytes / files.length / 1000)} KB each`);
 }
+
+if (args.sheet) await sheet(lapStops(runId).map((_, i) => join(PUBLIC, 'laps', runId, `${i}.webp`)), Number(args.sheet));
 
 if (args.cover) {
   mkdirSync(join(PUBLIC, 'covers'), { recursive: true });

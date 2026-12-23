@@ -1,33 +1,21 @@
-import { LinearFilter, LinearMipmapLinearFilter, SRGBColorSpace, Texture, type IUniform, type Vector2 } from 'three';
+import type { IUniform, Texture, Vector2 } from 'three';
 import { racingArena } from '../data/archive';
-import { compact, photoSrc, REST } from '../data/assets';
+import { photoSrc, REST, SHEET } from '../data/assets';
+import { FEW, loadBitmap } from '../lib/images';
 import { PHOTOS } from '../lib/lap';
 import { mod } from '../lib/math';
+import { textureOf } from './pictures';
 import type { Kit } from './places/place';
 
 /** How many photos of a ring show their large file at the same time: the ones in front, two to each side. */
 export const FINE = 5;
 /** Up to how many px across the photo of the sheet still looks sharp: a little under what it has. */
-const SHEET = (compact ? 240 : 480) * 0.7;
+const ENOUGH = (SHEET.large / 5) * 0.7;
 
-/** A large picture in the size it is needed. The browser decodes and shrinks it away from the page, so a lap that is
- *  turning does not stop for it. Null: it could not be had. */
+/** A large picture in the size it is needed. Null: it could not be had. */
 export async function loadSized(src: string, width: number, shape = 16 / 9): Promise<Texture | null> {
-  try {
-    const answer = await fetch(src);
-    if (!answer.ok) return null;
-    const bitmap = await createImageBitmap(await answer.blob(), { resizeWidth: Math.round(width), resizeHeight: Math.round(width / shape), resizeQuality: 'high' });
-    const texture = new Texture(bitmap);
-    texture.colorSpace = SRGBColorSpace;
-    texture.minFilter = LinearMipmapLinearFilter;
-    texture.magFilter = LinearFilter;
-    texture.anisotropy = 8;
-    texture.flipY = false;
-    texture.needsUpdate = true;
-    return texture;
-  } catch {
-    return null;
-  }
+  const bitmap = await loadBitmap(src, { width, height: width / shape }, FEW);
+  return bitmap && textureOf(bitmap);
 }
 
 /** Gives the photos in front of the elected row their large files, once the lap rests. The others keep the sheet, which
@@ -68,11 +56,11 @@ export function createFine(kit: Kit) {
   return {
     /** The photo in front, and how many px of the screen it takes across. Asked every frame. */
     want(ring: number, photo: number, px: number) {
-      const key = `${ring} ${photo} ${px > SHEET}`;
+      const key = `${ring} ${photo} ${px > ENOUGH}`;
       if (key === wanted) return;
       wanted = key;
       window.clearTimeout(timer);
-      if (px <= SHEET) return;
+      if (px <= ENOUGH) return;
       const width = Math.min(1920, Math.ceil(px / 128) * 128);
       timer = window.setTimeout(() => {
         for (const by of [0, 1, -1, 2, -2]) void bring(ring, mod(photo + by, PHOTOS), width, key);
@@ -80,6 +68,8 @@ export function createFine(kit: Kit) {
     },
     /** A game that is no longer the elected one lets its files go. */
     release(ring: number) {
+      window.clearTimeout(timer);
+      wanted = '';
       for (let k = 0; k < FINE; k++) clear(ring, k);
     },
     dispose() {

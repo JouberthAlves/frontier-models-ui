@@ -113,7 +113,7 @@
       "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gpt-6.1-sol/source",
       "recordUrl": null,
       "prompt": "racing-v2.6",
-      "thumb": false
+      "thumb": true
     },
     {
       "key": "racing:gemini-3.8-flash",
@@ -126,7 +126,7 @@
       "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gemini-3.8-flash/source",
       "recordUrl": null,
       "prompt": "racing-v2.6",
-      "thumb": false
+      "thumb": true
     },
     {
       "key": "racing:gpt-6-astra",
@@ -139,7 +139,7 @@
       "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gpt-6-astra/source",
       "recordUrl": null,
       "prompt": "racing-v2.6",
-      "thumb": false
+      "thumb": true
     },
     {
       "key": "racing:gemini-3.8-v3.4",
@@ -912,7 +912,7 @@
       "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/gpt-5.6-sun-max/original",
       "recordUrl": null,
       "prompt": "sun-original",
-      "thumb": false
+      "thumb": true
     },
     {
       "key": "orbitarium:gpt-5.6-sun-max-frontier-v2",
@@ -964,7 +964,7 @@
       "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/grok-4.6/frontier-v2",
       "recordUrl": null,
       "prompt": "frontier-v2",
-      "thumb": false
+      "thumb": true
     },
     {
       "key": "orbitarium:grok-4.7-solar-source",
@@ -990,7 +990,7 @@
       "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/fable/frontier-v2",
       "recordUrl": null,
       "prompt": "frontier-v2",
-      "thumb": false
+      "thumb": true
     },
     {
       "key": "orbitarium:gemini-4-argon-source",

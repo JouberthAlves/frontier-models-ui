@@ -1,5 +1,4 @@
 // Costa Brisa (Opus 5.6). window.app and window.game are the game; the photos repeat what its src/test/shots.ts did.
-/* global window */
 import { run } from './lib.mjs';
 
 await run({

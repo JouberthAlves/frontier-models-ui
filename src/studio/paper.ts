@@ -6,11 +6,6 @@ import type { Plates } from './plates';
 export type Crop = [left: number, top: number, width: number, height: number];
 const WHOLE: Crop = [0, 0, 1, 1];
 
-/** The part of a file of a given shape (width over height) that fills another shape, around its middle. */
-export function cover(file: number, shape: number): Crop {
-  return file > shape ? [(1 - shape / file) / 2, 0, shape / file, 1] : [0, (1 - file / shape) / 2, 1, file / shape];
-}
-
 /** Thickness of heavy photo paper, in units of the studio. */
 export const THICK = 0.006;
 

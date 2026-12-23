@@ -1,4 +1,3 @@
-/* global window */
 // The planets of one solar system as printed paper: each body as that project shows it, in full light, laid flat.
 // It runs a copy of the project in a headless browser, takes the draw call that paints the planet and repeats it, with the
 // project's own shader, maps and numbers, over a sheet instead of a globe.
@@ -6,6 +5,7 @@
 //   node scripts/planet-maps.mjs <runId> <folder of its build> [--only earth,mars] [--frames <folder>]
 //
 //   public/planets/<runId>/<body>-map-{2048,1024}.webp   lon 0 in the middle, north up
+//   public/planets/<runId>/<body>-map-4096.webp          only for the bodies in LARGE
 //   public/planets/<runId>/saturn-rings.webp             inner to outer edge: side of the sun, cover, other side
 //   src/data/planetPoses.json                            which side faces the visitor first, shape, size of the rings
 //
@@ -35,6 +35,15 @@ const SLANT = { moon: 0.4, mars: 0.4 };
  *  The lean of the axis is the one the project shows. */
 const FACE = { earth: -48, moon: 0, mars: -72, jupiter: -38, saturn: 0 };
 const POSES = 'src/data/planetPoses.json';
+/** Bodies whose own project shows more than fits in 2048 px, for a globe that fills a dense screen, with the quality of
+ *  their file: a calm ground loses its small craters long before clouds lose anything. The others are soft or
+ *  flat in the project itself, or bands of cloud: twice the size would show the same. */
+const LARGE = {
+  'opus-5.6-source': { earth: 85, moon: 91, mars: 91 },
+  'sonnet-5.6-source': { earth: 85, moon: 91, mars: 91 },
+  'gpt-6.3-astra-max-v3-source': { earth: 85, moon: 85, mars: 91 },
+  'gpt-6.3-astra-persistent-v3-source': { earth: 85, moon: 85, mars: 91 }
+};
 
 const [runId, folder] = process.argv.slice(2);
 const args = parseArgs();
@@ -116,6 +125,12 @@ async function saveMap(name, map) {
     mkdirSync(args.large, { recursive: true });
     await sharp(map.data, { raw: map.info }).png({ compressionLevel: 4 }).toFile(join(args.large, `${runId}-${name}.png`));
   }
+  const large = LARGE[runId]?.[name];
+  if (large) {
+    const file = join(out, `${name}-map-${WIDTH}.webp`);
+    await sharp(map.data, { raw: map.info }).webp({ quality: large, smartSubsample: true, effort: 6 }).toFile(file);
+    say(`${file} ${Math.round(statSync(file).size / 1024)} KB`);
+  }
   // The date line is not an edge: the map goes on at the other side while it shrinks.
   const wrap = WIDTH / 32;
   const wide = await sharp(map.data, { raw: map.info }).extend({ left: wrap, right: wrap, extendWith: 'repeat' }).raw().toBuffer({ resolveWithObject: true });
@@ -154,7 +169,8 @@ function savePose(name, { pose, flat }, rings) {
     [name]: {
       pose: standing(north, project.face?.[name] ?? FACE[name]).map(round),
       ...(flat < 0.9999 && { flat: round(flat) }),
-      ...(rings && { rings: { inner: round(rings[0]), outer: round(rings[1]) } })
+      ...(rings && { rings: { inner: round(rings[0]), outer: round(rings[1]) } }),
+      ...(LARGE[runId]?.[name] && { large: true })
     }
   };
   const text = JSON.stringify(all, null, 2).replace(/\[\s+([^\]]+?)\s+\]/g, (_, list) => `[${list.replace(/\s+/g, ' ')}]`);
@@ -191,7 +207,7 @@ async function fromWebgpu(page) {
     let rings = null;
     if (name === 'saturn') {
       const strip = developRings(await again(project.rings(about), { width: 1024, height: 2 }, 1), project.tone, exposure);
-      await sharp(strip.data, { raw: strip.info }).webp({ lossless: true }).toFile(join(out, 'saturn-rings.webp'));
+      await sharp(strip.data, { raw: /** @type {any} */ (strip.info) }).webp({ lossless: true }).toFile(join(out, 'saturn-rings.webp'));
       rings = await page.evaluate(project.ringSize);
     }
     savePose(name, place, rings);

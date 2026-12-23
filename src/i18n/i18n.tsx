@@ -6,7 +6,11 @@ export type Lang = 'pt' | 'en';
 
 const STORAGE_KEY = 'fm-lang';
 const DICTS: Record<Lang, Dict> = { pt, en };
-export const LOCALES: Record<Lang, string> = { pt: 'pt-BR', en: 'en' };
+const LOCALES: Record<Lang, string> = { pt: 'pt-BR', en: 'en' };
+
+/** Each language has its address, where the site stands at the root of its own: a link that is sent opens, and is shown
+ *  in a chat, in the language it was copied in (src/entry/head.ts). */
+const PATHS: Record<Lang, string> | null = import.meta.env.BASE_URL === '/' ? { pt: '/', en: '/en/' } : null;
 
 interface I18nValue {
   lang: Lang;
@@ -26,6 +30,7 @@ const I18nContext = createContext<I18nValue | null>(null);
 const whole = (name: string) => name.replaceAll('-', '-\u2060');
 
 function initialLang(): Lang {
+  if (PATHS && /^\/en\/?$/.test(window.location.pathname)) return 'en';
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored === 'pt' || stored === 'en') return stored;
@@ -35,20 +40,15 @@ function initialLang(): Lang {
   return navigator.language.toLowerCase().startsWith('pt') ? 'pt' : 'en';
 }
 
-function setMeta(selector: string, value: string) {
-  document.querySelectorAll<HTMLMetaElement>(selector).forEach(meta => meta.setAttribute('content', value));
-}
-
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>(initialLang);
   const t = DICTS[lang];
 
   useEffect(() => {
     document.documentElement.lang = LOCALES[lang];
-    setMeta('meta[name="description"]', t.meta.description);
-    setMeta('meta[property="og:title"], meta[name="twitter:title"]', t.meta.title);
-    setMeta('meta[property="og:description"], meta[name="twitter:description"]', t.meta.description);
-    setMeta('meta[property="og:locale"]', lang === 'pt' ? 'pt_BR' : 'en_US');
+    const { pathname, search, hash } = window.location;
+    if (PATHS && pathname !== PATHS[lang]) window.history.replaceState(window.history.state, '', PATHS[lang] + search + hash);
+    document.querySelector('meta[name="description"]')?.setAttribute('content', t.meta.description);
   }, [lang, t]);
 
   const setLang = useCallback((next: Lang) => {

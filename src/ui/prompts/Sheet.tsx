@@ -18,6 +18,9 @@ const JUMPS: Record<Jump, () => void> = {
   coast: () => go('racing'),
   space: () => go('orbitarium')
 };
+/** A longer text in smaller letters: they fill about the same part of the sheet. 1: as large as they get. */
+const fitOf = (text: string) => Math.min(1, Math.max(0.78, Math.sqrt(150 / text.length)));
+
 /** Names that stay in one piece where the line has room for them, each with the comma that follows it. */
 function Names({ names }: { names: string[] }) {
   const { listParts } = useI18n();
@@ -42,6 +45,7 @@ export function Sheet({ prompt, front }: { prompt: string; front: boolean }) {
   const whole = prompts.find(({ key }) => key === prompt);
   const name = `${t.places[benchmark]} ${promptLabel(prompt)}`;
   const { groups, unknown } = receivers(benchmark);
+  const asked = excerpt(prompt, lang);
   const sheet = useRef<HTMLElement>(null);
   // What shows of a sheet behind is its name.
   useEffect(() => {
@@ -58,8 +62,8 @@ export function Sheet({ prompt, front }: { prompt: string; front: boolean }) {
       </h2>
       <div className="sheet__body" inert={!front}>
         <div className="sheet__asked">
-          <p className="sheet__excerpt">
-            {excerpt(prompt, lang).map(part =>
+          <p className="sheet__excerpt" style={{ '--fit': fitOf(plainText(asked)) }}>
+            {asked.map(part =>
               typeof part === 'string' ? part : (
                 <a
                   key={part.to}

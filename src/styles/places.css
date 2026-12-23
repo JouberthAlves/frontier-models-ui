@@ -7,7 +7,7 @@
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: max(1.5 * var(--u), 14px); }
 
 /* An action in ink, in the line of the text. */
-.link { display: inline-flex; align-items: center; min-height: 44px; border-radius: 4px; font-size: max(1.12 * var(--u), 16px); font-weight: 560; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 0.24em; }
+.link { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; border-radius: 4px; font-size: max(1.12 * var(--u), 16px); font-weight: 560; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 0.24em; }
 .link:hover { text-decoration-thickness: 2.5px; }
 
 .compare { display: flex; flex-wrap: wrap; gap: 0 max(1.4 * var(--u), 16px); }

@@ -1,4 +1,5 @@
 import { FINE } from '../fine';
+import { START } from '../lamp';
 import { PHOTO, PHOTOS, PRINT, RING, RINGS } from '../measures';
 import { CREAM, FIRST, GAP, HAND, LEANS_BACK, LIFT, SETBACK, TURNS } from '../rings';
 import { f, LIGHT } from './light';
@@ -6,6 +7,11 @@ import { RING_POSE } from './rings';
 
 /** How thick a photo is once it stands: heavy paper on a ledge, not a skin of the ring. */
 const THICK = 0.011;
+
+/** Sun on the front photo of the first row with the lamp in its place, and the share of it that no other goes under: with
+ *  the light of the room, 85% of its lightness. */
+const FRONT = 0.58;
+const LEAST = 0.68;
 
 /** Where one photo is, the same as `writePhoto` in studio/rings.ts, in the frame of its ring. */
 const CARD = /* glsl */ `
@@ -132,10 +138,12 @@ uniform sampler2D uSheet;
 uniform float uShape;      // width over height of a photo on this ring
 uniform float uAppear, uGrip;
 uniform vec2 uFocus;       // distance in focus, and how fast it blurs away from it
+uniform float uExposed;    // how much more of the lamp a photo that lies gets than its slant to it says
 
 const float CLOSE = .66;   // share of the height of a photo that a print shows
 
 #ifdef FULL
+const vec3 LAMP_START = vec3(${START.lamp.toArray().map(f).join()});
 uniform float uWhole;      // 1: a print shows the whole scene
 uniform vec3 uCream;
 flat varying vec3 vCard;
@@ -228,19 +236,27 @@ void main() {
 #ifdef FULL
   float light = lampLight(vAt, ray);
   if (light > .002) light *= besideLight(vAt, ray);
-  // A white card on the dark side, as a photographer would put there: a print in the shade can still be read.
-  light = mix(.2 * vCard.z, 1., light);
 #else
   float light = ballLight(vAt, ray) * rodLight(vAt, ray, uRodA[0], uRodB[0]);
 #endif
   float facing = max(dot(n, ray.dir), 0.);
+  vec3 sun = uSun * uDay * ray.power * facing * light * uExposed;
+#ifdef FULL
+  // A print that stands is there to be looked at, wherever it is on the ring and the lamp around it: it is exposed as
+  // with the lamp at the start, and the white cards that a photographer puts around never let it lose more than a part
+  // of the sun, by its slant or in a shadow.
+  vec3 way = LAMP_START - vAt;
+  float whole = mix(ray.power * facing, pow(dot(LAMP_START, LAMP_START) / dot(way, way), .32) * max(dot(n, normalize(way)), 0.), .85) * light / ${f(FRONT)};
+  float over = whole - ${f(LEAST)};
+  sun = mix(sun, uSun * uDay * ${f(FRONT / 2)} * (whole + ${f(LEAST)} + sqrt(over * over + .0225)), vCard.z);
+#endif
   float globe = 1. / dot(vAt, vAt);
   vec3 room = fill(n) * (1. - .45 * globe) + bounce(vAt, n);
 #ifdef FULL
   // Down on the ledge the paper sees less of the room.
   room *= (1. + .5 * vCard.z) * (1. - .5 * vCard.z * exp(-(1. - vPhoto.y) * tall * 22.));
 #endif
-  vec3 colour = ink * (uSun * uDay * ray.power * facing * light + room);
+  vec3 colour = ink * (sun + room);
 
   // The lamination reflects the backdrop, the window and the globe, in waves.
   vec4 wave = texture(uGrain, vec2(vIndex * .37 + vPhoto.x * .16, vPhoto.y * .07 + vIndex * .11));

@@ -1,4 +1,5 @@
-import { LIGHT } from './light';
+import { START } from '../lamp';
+import { f, LIGHT } from './light';
 
 /** A sheet: x to the right, y up, z out of the printed face. It is as large as uSize says, and bent around its upright
  *  axis. */
@@ -51,6 +52,8 @@ uniform float uBright;     // 1: as white as the lamp makes it. Lying on the tab
 uniform float uGloss;      // lamination of the picture
 uniform float uGrip;
 
+const vec3 LAMP_START = vec3(${START.lamp.toArray().map(f).join()}), WINDOW_START = vec3(${START.window.toArray().map(f).join()});
+
 vec3 look(sampler2D file, vec4 crop, vec2 q) {
   vec2 dx = dFdx(q), dy = dFdy(q);
   dx *= 1. + uBlur / max(length(dx), 1e-5);
@@ -92,15 +95,16 @@ void main() {
 
   vec4 fibre = texture(uGrain, vPlace * 2.3), wave = texture(uGrain, vPlace * .11 + .37);
   vec3 sheet = uCream * (1. + (fibre.z - .5) * .07 + (wave.w - .5) * .04), colour = sheet;
-  float printed = 0.;
+  float printed = 0., inside = 1.;
   if (vFace > .5 && uAppear > 0.) {
     vec2 room = uSize.xy - uMargin.xy - uMargin.zw, q = (vPlace - uMargin.xy) / room;
     vec2 past = (abs(q - .5) - .5) * room, soft = fwidth(vPlace) * .7 + uBlur * room.x * .5;
-    vec2 inside = 1. - smoothstep(-soft, soft, past);
-    printed = inside.x * inside.y * uAppear;
-    vec3 seen = look(uPicture, uCrop, q);
-    if (uTurn > 0.) seen = mix(seen, look(uNext, uNextCrop, q), uTurn);
-    colour = mix(sheet, ink(seen), printed);
+    vec2 edge = 1. - smoothstep(-soft, soft, past);
+    inside = edge.x * edge.y;
+    printed = inside * uAppear;
+    vec3 photo = look(uPicture, uCrop, q);
+    if (uTurn > 0.) photo = mix(photo, look(uNext, uNextCrop, q), uTurn);
+    colour = mix(sheet, ink(photo), printed);
   }
   // The cut of the paper shows its core.
   if (abs(vFace) < .5) colour *= vec3(.86, .82, .76);
@@ -119,17 +123,25 @@ void main() {
     // The edge that lies over it takes a little of the sun too.
     light = mix(light, front.x * mix(.62, 1., front.y), held);
   }
-  float facing = max(dot(n, normalize(mix(uLamp - vAt, uLamp, max(uNear, .75)))), 0.);
+  // A picture, or a page to read, is exposed as with the lamp and the window where they stand at the start, and a shadow
+  // on it is no darker than one on the table. Around a photo in the hand the margin still answers to the lamp.
+  float read = 1. - uAppear * (1. - inside), level = max(uNear, .75);
+  vec3 way = LAMP_START - vAt;
+  float good = mix(pow(dot(LAMP_START, LAMP_START) / dot(way, way), .32), 1., uNear) * max(dot(n, normalize(mix(way, LAMP_START, level))), 0.);
+  float sunlit = mix(ray.power * max(dot(n, normalize(mix(uLamp - vAt, uLamp, level))), 0.), good, mix(.7, 1., read));
+  sunlit *= mix(mix(.3, mix(.25, .42, read), uNear), 1., light);
+  vec3 room = uFill * (.5 + .5 * n.y) + uWindowLight * (.0105 * max(dot(n, mix(uWindow[2], WINDOW_START, read)), 0.));
   // On the table its shadows are filled by all that lies lit around it: ink on it still reads there.
-  colour *= uSun * uDay * ray.power * facing * light * uBright + (fill(n) * 1.5 + bounce(vAt, n)) * papers.y * pow(uBright, 3.2);
+  colour *= uSun * uDay * sunlit * uBright + (room * 1.5 + bounce(vAt, n)) * papers.y * pow(uBright, 3.2);
 
   float gloss = 0.;
   if (vFace > .5) {
     vec3 side = normalize(cross(vec3(0., 1., 0.01), n)), up = cross(n, side);
     vec3 skin = normalize(n + (side * (wave.x - .5) + up * (wave.y - .5)) * .05);
-    vec3 seen = reflect(-view, skin);
+    vec3 back = reflect(-view, skin);
+    // The window in the lamination may shine on a picture, not lay a mist over it.
     gloss = fresnel(dot(skin, view), .022, .16) * mix(.25, 1., printed) * uGloss;
-    colour = colour * (1. - gloss) + (studio(vAt, seen, .2) * .25 + pane(seen, .2)) * gloss * papers.y;
+    colour = colour * (1. - gloss) + (studio(vAt, back, .2) * .25 + pane(back, .2) * mix(1., .16, read)) * gloss * papers.y;
     colour += uSun * uDay * ray.power * light * glint(skin, view, ray.dir, .42) * .1 * uGloss * printed;
   }
   colour *= 1. + uGrip * .1;

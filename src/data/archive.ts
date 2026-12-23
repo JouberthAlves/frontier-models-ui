@@ -1,9 +1,9 @@
 import raw from './archive.json';
 
 export type Benchmark = 'racing' | 'orbitarium';
-export type Category = 'current' | 'legacy' | 'historical' | 'outdated' | 'open-weight' | 'non-frontier';
+type Category = 'current' | 'legacy' | 'historical' | 'outdated' | 'open-weight' | 'non-frontier';
 
-export interface Scene {
+interface Scene {
   n: number;
   w: number;
   h: number;
@@ -28,7 +28,7 @@ export interface Run {
   thumb?: boolean;
 }
 
-export interface Prompt {
+interface Prompt {
   key: string;
   path: string;
   status: string;
@@ -37,13 +37,13 @@ export interface Prompt {
   attachment?: string;
 }
 
-export interface BenchmarkInfo {
+interface BenchmarkInfo {
   folder: string;
   currentPrompt: string | null;
   prompts: Prompt[];
 }
 
-export interface Archive {
+interface Archive {
   repo: string;
   commit: { sha: string; short: string };
   benchmarks: Record<Benchmark, BenchmarkInfo>;

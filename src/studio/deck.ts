@@ -78,9 +78,12 @@ export function createDeck(kit: Kit, group: Group) {
   }
   async function download(src: string): Promise<Texture | null> {
     const texture = await loadSized(src, width);
-    coming.delete(src);
-    if (disposed) texture?.dispose();
-    if (!texture || disposed) return null;
+    // Nobody sees the pile any more.
+    if (disposed || !coming.delete(src)) {
+      texture?.dispose();
+      return null;
+    }
+    if (!texture) return null;
     files.set(src, texture);
     forget();
     return texture;
@@ -170,6 +173,21 @@ export function createDeck(kit: Kit, group: Group) {
     /** How many px of the screen a print takes across. */
     size(px: number) {
       width = Math.min(1920, Math.max(640, Math.ceil(px / 256) * 256));
+    },
+    /** Once the print on top has its large file. */
+    arrived: async () => void (await coming.get(top().src)),
+    /** Nobody sees the pile any more: all its files go. */
+    release() {
+      coming.clear();
+      for (const one of prints) {
+        one.src = '';
+        one.large = false;
+        one.paper.picture(null);
+        one.paper.next(null);
+        one.paper.uniforms.uAppear.value = 0;
+      }
+      files.forEach(texture => texture.dispose());
+      files.clear();
     },
     /** The files a hand may ask for next. */
     expect(pictures: Picture[]) {

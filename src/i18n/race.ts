@@ -3,6 +3,8 @@ export const pt = {
   play: 'Jogar',
   listen: 'Ouvir a volta',
   pause: 'Pausar o som',
+  /** The sound did not come. */
+  retry: 'Sem som. Tentar de novo',
   pass: 'Passar as fotos da volta',
   previousPhoto: 'Foto anterior',
   nextPhoto: 'Próxima foto',
@@ -17,12 +19,13 @@ export const en: typeof pt = {
   play: 'Play',
   listen: 'Hear the lap',
   pause: 'Pause the sound',
+  retry: 'No sound. Try again',
   pass: 'Go through the photos of the lap',
   previousPhoto: 'Previous photo',
   nextPhoto: 'Next photo',
   previousScene: 'Previous scene',
   nextScene: 'Next scene',
   scenes: 'Scenes',
-  day: 'Golden hour',
+  day: 'Late afternoon',
   night: 'Night and cockpit'
 };

@@ -10,7 +10,7 @@ export const pt = {
 
 export const en: typeof pt = {
   line: body => `${body}, in its Orbitarium.`,
-  pair: body => `${body}, half by each.`,
+  pair: body => `${body}, half from each.`,
   drag: 'Drag to turn it.',
   reset: 'Back to where it was',
   bodies: 'Body on the globe',

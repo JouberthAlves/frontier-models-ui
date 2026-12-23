@@ -1,15 +1,22 @@
 import { firstPictures } from '../data/assets';
-import { loadImages } from '../lib/images';
+import { loadFiles } from '../lib/images';
 import { clamp01, easeInOut, mix } from '../lib/math';
 import { prefersReducedMotion } from '../lib/motion';
-import { deepLinked } from '../state/store';
+import { deepLinked, getState } from '../state/store';
+import { getVersion } from '../state/version';
 import type { EntryPose, Studio } from '../studio/types';
+import { letters } from './letters';
 
 const SEEN = 'fm-entry';
-/** Past this, the studio opens with what it has and the rest fades in. */
+/** Past this, the studio opens with what it has and the rest fades in. Who skips the entry waits only a moment. */
 const CEILING = 12000;
+const MOMENT = 1200;
+/** Past this the page opens even with no studio: its words and links are there, and the studio comes up behind them. */
+const LAST = 20000;
 /** The sun takes at least this long to cross the table, even with every picture at hand. */
 const CROSSING = 1300;
+/** While the next picture does not come it goes on, much slower, over a part of its share: it never looks stuck. */
+const CREEP = { pace: 0.12, share: 0.9 };
 /** The name leaves, the model shows up in the room it left and the camera comes down: ms, and when each part
  *  starts and ends. Ink letters over the dark rings would not read. */
 const OPENING = 3800;
@@ -20,7 +27,8 @@ const DARK = 180;
 const SUNRISE = 1700;
 
 interface EntryOptions {
-  studio: Studio;
+  /** The engine, which is still being downloaded. */
+  studio: Promise<Studio>;
   /** "3 de 13 imagens" */
   count: (arrived: number, total: number) => string;
   /** The two words of the title in the page, where the name lands. Laid out, even if hidden. */
@@ -29,7 +37,6 @@ interface EntryOptions {
   onArrive: () => void;
 }
 
-const wait = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms));
 const during = ([start, end]: number[], t: number) => clamp01((t - start) / (end - start));
 
 function seen(): boolean {
@@ -69,8 +76,19 @@ function flightOf(words: HTMLElement[], targets: HTMLElement[]) {
   };
 }
 
+/** The page opened over the bare table: the studio stays out of the picture until it has one, and then comes up. */
+async function comeLate(opening: Promise<Studio>) {
+  const canvas = document.querySelector<HTMLElement>('.studio');
+  if (!canvas) return;
+  canvas.style.opacity = '0';
+  const studio = await opening;
+  while (!studio.ready) await new Promise(resolve => window.setTimeout(resolve, 100));
+  canvas.style.opacity = '';
+  canvas.animate({ opacity: [0, 1] }, { duration: 600, easing: 'ease-out' });
+}
+
 /** The table in the shade, the descent and the sun. Resolves when the studio is lit. */
-export async function runEntry({ studio, count, title, onArrive }: EntryOptions): Promise<void> {
+export async function runEntry({ studio: opening, count, title, onArrive }: EntryOptions): Promise<void> {
   const plate = document.getElementById('plate');
   const table = plate?.querySelector<HTMLElement>('.plate-table');
   const name = plate?.querySelector<HTMLElement>('.plate-name');
@@ -82,13 +100,13 @@ export async function runEntry({ studio, count, title, onArrive }: EntryOptions)
 
   // One touch, click or key jumps to the lit studio. On release: the entry leaves right away, and the end of the
   // same touch would press what was under it.
-  let skipped = false;
+  let skipped = 0;
   const skip = () => {
-    skipped = true;
+    skipped ||= performance.now();
   };
   window.addEventListener('pointerup', skip);
   window.addEventListener('keydown', skip);
-  const short = () => skipped || seen() || deepLinked || prefersReducedMotion();
+  const short = () => skipped > 0 || seen() || deepLinked || prefersReducedMotion();
 
   /** Runs `step` from 0 to 1. A skip leaves it where it is. */
   const animate = (ms: number, step: (t: number) => void) =>
@@ -104,15 +122,22 @@ export async function runEntry({ studio, count, title, onArrive }: EntryOptions)
     });
 
   /* ---------- loading ---------- */
-  const total = firstPictures.length;
+  // The photos of the still version are asked for by its own engine: there is nothing to count.
+  const sources = getVersion() === '3d' ? firstPictures(getState()) : [];
+  const total = Math.max(1, sources.length);
   let arrived = 0;
-  const pictures = loadImages(firstPictures, done => {
+  const pictures = loadFiles(sources, done => {
     arrived = done;
   });
-  const fonts = document.fonts.load('700 1em Archivo').catch(() => undefined);
+  const fonts = letters();
   const pose: EntryPose = { descent: 0, model: 0, sun: 0 };
   const descends = !short();
-  if (descends) studio.enter(pose);
+  const here: { studio?: Studio } = {};
+  const loaded = opening.then(engine => {
+    here.studio = engine;
+    if (descends && !open) engine.enter(pose);
+    return engine.load();
+  });
   let fly: ReturnType<typeof flightOf> | null = null;
   // The window may change size, or turn, at any moment: the flight is measured again.
   const measure = () => {
@@ -120,22 +145,32 @@ export async function runEntry({ studio, count, title, onArrive }: EntryOptions)
   };
   window.addEventListener('resize', measure);
   let done = false;
-  void Promise.race([Promise.all([studio.load(), fonts, pictures]), wait(CEILING)]).then(() => {
+  let open = false;
+  const finish = () => {
     done = true;
-  });
+  };
+  void Promise.all([loaded, fonts, pictures]).then(finish, finish);
+  /** Everything came, or it is time to go on without some of it. */
+  const enough = (now: number) => {
+    if (done || now > LAST) return true;
+    return Boolean(here.studio?.ready) && (now > CEILING || (skipped > 0 && now > skipped + MOMENT));
+  };
 
   // Real progress: the sun goes as far as the pictures that came, at its own pace, and never back.
   let shown = 0;
   await new Promise<void>(resolve => {
     let before = performance.now();
     requestAnimationFrame(function frame(now) {
-      const step = ((now - before) / CROSSING) * total;
+      const step = Math.max(0, ((now - before) / CROSSING) * total);
       before = now;
-      shown = Math.min(done ? total : arrived, shown + Math.max(0, step));
+      open = enough(now);
+      const goal = open ? total : arrived;
+      if (shown < goal) shown = Math.min(goal, shown + step);
+      else if (shown < total) shown = Math.max(shown, Math.min(goal + CREEP.share, shown + (step / total) * CREEP.pace));
       plate.style.setProperty('--progress', String(mix(dawn, 1, shown / total)));
-      const text = count(Math.floor(shown), total);
+      const text = sources.length > 1 ? count(Math.min(arrived, Math.floor(shown)), total) : '';
       if (label.textContent !== text) label.textContent = text;
-      if (done && (shown >= total || short())) resolve();
+      if (open && (shown >= total || short())) resolve();
       else requestAnimationFrame(frame);
     });
   });
@@ -148,8 +183,10 @@ export async function runEntry({ studio, count, title, onArrive }: EntryOptions)
     onArrive();
   };
 
-  if (!descends || short() || !studio.live) {
-    studio.enter(null);
+  const { studio } = here;
+  if (!studio?.ready) void comeLate(opening);
+  if (!descends || short() || !studio?.live) {
+    studio?.enter(null);
     arrive();
     await plate.animate({ opacity: [1, 0] }, { duration: 350, easing: 'ease-out', fill: 'forwards' }).finished;
     plate.remove();

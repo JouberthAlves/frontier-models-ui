@@ -73,6 +73,7 @@ void main() {
 #endif
   vec3 room = fill(n) * sky + bounce(vAt, n) * floorSeen;
   room += uTops * .35 * above * exp(-high * 2.6) * (1. - n.y * .5);
+  room += cardLight(n);
 
   /* ---------- varnish ---------- */
   vec3 rough = roughened(n, east, north, skin, wave);

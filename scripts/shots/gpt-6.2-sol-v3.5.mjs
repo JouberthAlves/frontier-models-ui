@@ -1,5 +1,4 @@
 // Cala di Vetra (GPT-6.2 Sol). ?verify exposes window.raceGate, the hooks of the game's own checks.
-/* global window, document */
 import { run } from './lib.mjs';
 
 await run({

@@ -12,6 +12,7 @@ import { CREAM, photoFrame, writePhoto } from '../rings';
 import { windowOf } from '../shots';
 import type { Layout, Rect } from '../types';
 import type { PlaceMaker } from './place';
+import { spotsIn, type Spot } from './spots';
 
 /** How close to the lens the prints are held, as a share of the way to the model. */
 const DEPTH = 0.46;
@@ -31,31 +32,6 @@ const PUSH = 0.7;
 const BEAT = 0.17;
 /** Shadow of the prints on the stands: how far from them it is thrown, as a share of the way to the lamp. */
 const THROW = 0.5;
-
-interface Spot {
-  x: number;
-  y: number;
-  w: number;
-}
-
-/** One large print in the middle of the free window, or two as large as they fit, one lower than the other. */
-function spotsIn({ x, y, w, h }: Rect): { one: Spot; two: [Spot, Spot] } {
-  const [cx, cy] = [x + w / 2, y + h / 2];
-  const fit = (across: number, down: number) => Math.min(across, (down * 16) / 9);
-  // The name of each one hangs from its lower edge by this many px.
-  const tall = Math.max(60, h - 14);
-  const middle = y + tall / 2;
-  const beside = fit(w * 0.47, tall * 0.9);
-  const over = fit(w * 0.9, tall * 0.44);
-  const pair: [Spot, Spot] =
-    beside > over
-      ? [{ x: x + w * 0.25, y: middle, w: beside }, { x: x + w * 0.75, y: middle, w: beside }]
-      : [
-          { x: x + w * 0.02 + over / 2, y: middle - tall * 0.248, w: over },
-          { x: x + w * 0.98 - over / 2, y: middle + tall * 0.248, w: over }
-        ];
-  return { one: { x: cx, y: cy, w: fit(w * 0.95, h * 0.94) }, two: pair };
-}
 
 /** The photo in front leaves its ring and comes up to the camera as a large print, the first of a pile; the stands stay
  *  behind it, out of focus. With another game beside it, two piles go through the lap together. */
@@ -101,7 +77,10 @@ export const race: PlaceMaker = kit => {
   /** The photo the lap is on or going to. While it is far, the one it is passing. */
   const lapPhoto = () => mod(Math.round(Math.abs(rig.lap.target - rig.lap.x) < 1.2 ? rig.lap.target : rig.lap.x), PHOTOS);
 
+  const density = () => Math.max(window.devicePixelRatio, 1.5);
   function fill(k: number) {
+    // Before its first frame: a visitor who comes straight here gets the file in the size it is seen.
+    decks[k].size(spots().one.w * density());
     decks[k].set(pictureOf(k), [1, 2].map(by => ({ game: games()[k], photo: along(shown.photo, -by) })));
   }
   /** Once the hand rests, the files of the photos to each side. */
@@ -140,7 +119,7 @@ export const race: PlaceMaker = kit => {
     if (!there) return;
     const depth = camera.distance * DEPTH;
     const unit = depth / camera.focal;
-    deck.size(spot.w * Math.max(window.devicePixelRatio, 1.5));
+    deck.size(spot.w * density());
     writePhoto(pose, games()[k], Math.round(pose.lap), from);
     from.middle.addScaledVector(from.out, PRINT.thickness);
     turned.setFromRotationMatrix(basis.makeBasis(camera.right, camera.up, camera.back));
@@ -171,7 +150,7 @@ export const race: PlaceMaker = kit => {
       uniforms.uRingOf.value = come < 0.5 ? games()[k] : -1;
       uniforms.uGrip.value = rank < 0.5 ? grip.x * 0.6 : 0;
       // Past the open print the other one would come up out of the dark.
-      plate.strength = come * shows * (1 - 2.8 * pair.x * (1 - pair.x));
+      plate.strength = come * shows * Math.abs(1 - 2 * pair.x) ** 3;
       plate.near = true;
     }
   }
@@ -317,11 +296,15 @@ export const race: PlaceMaker = kit => {
       rig.lap.target = Math.round(rig.lap.target);
       if (piece === 'rings') seek();
     },
+    prepare: async () => {
+      if (kit.view.place === 'race') await decks[0].arrived();
+    },
     write(frame, amount) {
       decks.forEach((deck, k) => {
         const { mesh, uniforms } = deck.top().paper;
         const { x, y } = uniforms.uSize.value;
         writeSlab(kit.camera, mesh, x, y, amount * (k ? pair.x : 1), frame.prints[k]);
+        if (!amount) deck.release();
       });
     },
     dispose() {

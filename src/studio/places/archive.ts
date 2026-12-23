@@ -1,6 +1,6 @@
 import { Group, Quaternion, Vector3 } from 'three';
-import { olderRuns, type Benchmark, type Run } from '../../data/archive';
-import { thumbSrc } from '../../data/assets';
+import { olderRuns, type Run } from '../../data/archive';
+import { largeThumbSrc, thumbSrc } from '../../data/assets';
 import { clamp, mix, RAD, smooth } from '../../lib/math';
 import type { Grip } from '../hand';
 import { FLOOR, RINGS_OUTER } from '../measures';
@@ -11,31 +11,17 @@ import { focalOf, standOf, windowOf, type Shot } from '../shots';
 import type { Layout, Rect } from '../types';
 import { leads } from './leads';
 import type { PlaceMaker } from './place';
-import { dealTable, heldIn, MARGIN, SHAPES, slipIn, type Deal } from './table';
+import { ASTRAY, GROUPS, layTable, MARGIN, scatter, SHAPES, TURN, type Deal } from './table';
 
-const GROUPS: Benchmark[] = ['racing', 'orbitarium'];
 /** How high over the table a paper is, in units of the studio: at rest, for it is never quite flat, under the pointer, moved by the hand, and picked. */
 const HIGH = { rest: 0.034, over: 0.15, moved: 0.22, picked: 0.62 };
 /** How soft their shadow gets with the height: prints of this size show the whole window, not only the lamp. */
 const SOFT = 5;
-/** px of the page. A picture has 960 px: larger than this it would look soft. */
-const LARGEST: Record<Benchmark, number> = { racing: 700, orbitarium: 560 };
-/** The same for a slip: a run without a picture is only its name on a piece of paper. */
-const SLIP = 380;
-/** Degrees a paper is turned on the table, to either side, and in the hand, and how far from its place in the row it
- *  fell: shares of its width. */
-const TURN = { table: 3.4, hand: 0.7 };
-const ASTRAY = { aside: 0.03, along: 0.022 };
 /** The light on what lies flat, and its paper: whiter than the margin of a photo in the hand. */
 const BRIGHT = 1.36;
 const WHITE = 1.15;
 /** From where they are dealt, to the right of their place. */
 const FAR = 4.5;
-/** Repeatable, so the table looks the same on every visit. */
-const scatter = (i: number, k: number) => {
-  const n = Math.sin(i * 127.1 + k * 311.7) * 43758.5453;
-  return (n - Math.floor(n)) * 2 - 1;
-};
 
 /** The camera goes right over the table: the model on one side and, across its shadow, the old runs as prints on paper. */
 export const archive: PlaceMaker = kit => {
@@ -64,32 +50,11 @@ export const archive: PlaceMaker = kit => {
   let page = { width: 1, height: 1 };
 
   function measure(layout: Layout) {
-    const { width, height, column } = layout;
+    const { width, height } = layout;
     page = { width, height };
-    const free = windowOf(layout);
-    const beside = free.x > 0.08 * width;
-    const u = Math.min(width / 100, height / 54);
-    const edge = beside ? column.x : Math.max(0.036 * width, 14);
-    const left = beside ? free.x + 2.2 * u : edge;
-    const top = free.y + (beside ? 1.5 * u : 4);
-    const room = { unit: u, x: left, y: top, w: width - edge - left, h: free.y + free.h - top - (beside ? Math.max(1.8 * u, 8) : 6) };
-    deal = dealTable(room, GROUPS.map((benchmark, k) => {
-      const own = prints.filter(({ group }) => group === k);
-      const slips = own.filter(({ run }) => !run.thumb).length;
-      return { benchmark, prints: own.length - slips, slips };
-    }), !beside);
-    const hand = beside ? { x: room.x, y: room.y + 0.02 * room.h, w: room.w, h: 0.96 * room.h } : { x: 12, y: free.y + 8, w: width - 24, h: free.h - 16 };
-    held = GROUPS.map(benchmark => heldIn(hand, benchmark, LARGEST[benchmark]));
-    bare = slipIn(hand, SLIP);
+    const laid = layTable(layout, windowOf(layout), { focal: focalOf(height), floor: FLOOR, reach: RINGS_OUTER });
+    ({ deal, held, bare, foot } = laid);
     if (!deal.pitch) slide.target = 0;
-
-    // The rings are closer to the lens than the table: larger, and pushed away from the middle of the page.
-    const focal = focalOf(height);
-    const wide = beside ? Math.min(free.x - column.x, column.y - free.y - 3 * u) : 0.95 * width;
-    const scale = wide / (2 * RINGS_OUTER + (-FLOOR * wide) / focal);
-    const nearer = 1 / (1 + (FLOOR * scale) / focal);
-    const middle = beside ? { x: column.x + (free.x - column.x) / 2, y: free.y + Math.max(1.2 * u + wide / 2, 0.47 * (column.y - free.y)) } : { x: -wide / 2 - 5, y: free.y + 0.42 * free.h };
-    foot = { x: width / 2 + (middle.x - width / 2) / nearer, y: height / 2 + (middle.y - height / 2) / nearer, scale };
   }
 
   const shot = (): Shot => ({ az: 0, el: Math.PI / 2, target: new Vector3(0, FLOOR, 0), x: foot.x - slide.x * deal.pitch, y: foot.y, scale: foot.scale });
@@ -101,6 +66,33 @@ export const archive: PlaceMaker = kit => {
   const [flat, lying] = [new Quaternion(), new Quaternion()];
   flat.setFromAxisAngle(new Vector3(1, 0, 0), -Math.PI / 2);
   const own = (index: number): Print | undefined => byIndex.get(index);
+
+  /** Prints in the hand, or on their way back: on the table the small file has all the px that show. */
+  const large = new Set<Print>();
+  function sharpen(print: Print) {
+    if (!print.run.thumb || large.has(print)) return;
+    large.add(print);
+    const { uTurn } = print.paper.uniforms;
+    void kit.pictures.load(largeThumbSrc(print.run.id), texture => {
+      if (!large.has(print) || print.paper.uniforms.uNext.value) return;
+      uTurn.value = 0;
+      print.paper.next(texture);
+      kit.show({
+        get value() {
+          return large.has(print) ? uTurn.value : 1;
+        },
+        set value(much) {
+          if (large.has(print)) uTurn.value = much;
+        }
+      });
+    });
+  }
+  function soften(print: Print) {
+    if (!large.delete(print)) return;
+    print.paper.next(null);
+    print.paper.uniforms.uTurn.value = 0;
+    if (largeThumbSrc(print.run.id) !== thumbSrc(print.run.id)) kit.pictures.release(largeThumbSrc(print.run.id));
+  }
 
   /** The hand carries a paper over the table; let go, it glides back to its place. */
   function carry(print: Print, x0: number, y0: number): Grip {
@@ -151,7 +143,10 @@ export const archive: PlaceMaker = kit => {
     },
     update(view, before) {
       measure(kit.layout);
-      for (const print of prints) print.picked.target = print.run.key === view.older ? 1 : 0;
+      for (const print of prints) {
+        print.picked.target = print.run.key === view.older ? 1 : 0;
+        if (print.picked.target) sharpen(print);
+      }
       if (!before) slide.x = slide.target;
     },
     leave() {
@@ -164,6 +159,7 @@ export const archive: PlaceMaker = kit => {
     arrange(amount) {
       const stand = standOf(shot(), page);
       kit.light.uPlateSoft.value = mix(1, SOFT, amount);
+      for (const print of large) if (!print.picked.target && print.picked.x < 0.02) soften(print);
       if (!deal.groups.length) return;
       prints.forEach(({ run, index, group, n, paper, over, picked, moved, x, z }, i) => {
         const { benchmark, papers } = deal.groups[group];
@@ -220,7 +216,16 @@ export const archive: PlaceMaker = kit => {
       return deal.pitch && !print.picked.target ? push(x) : carry(print, x, y);
     },
     write(frame, amount) {
-      if (!amount) kit.light.uPlateSoft.value = 1;
+      if (!amount) {
+        kit.light.uPlateSoft.value = 1;
+        // Together their pictures take as much of the GPU as all the rest.
+        large.forEach(soften);
+        for (const { run, paper } of prints) {
+          paper.picture(null);
+          paper.uniforms.uAppear.value = 0;
+          kit.pictures.release(thumbSrc(run.id));
+        }
+      }
       let top = -1;
       let most = 0.001;
       prints.forEach(({ run, index, group, n, paper, picked, moved }, i) => {

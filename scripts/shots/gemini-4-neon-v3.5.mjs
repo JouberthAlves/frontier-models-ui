@@ -1,5 +1,4 @@
 // Costa Dorada GP (Gemini 4 Neon). window.__RACING_API__ holds the hooks of the game's own checks.
-/* global window */
 import { run } from './lib.mjs';
 
 await run({

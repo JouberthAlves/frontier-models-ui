@@ -1,20 +1,20 @@
 import { useRef, type KeyboardEvent } from 'react';
 import { racingArena } from '../../data/archive';
+import { sceneName } from '../../data/scenes';
 import { useI18n } from '../../i18n/i18n';
 import { PHOTOS } from '../../lib/lap';
 import { useStore } from '../../state/store';
 import type { Slab } from '../../studio/types';
 import { lay, useFrame } from '../lay';
-import { useLive } from '../stage';
 
 const STEPS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 };
 
 /** The large prints for the keyboard, and the name of each one while there are two. */
 export function Prints({ pass }: { pass: (photos: number) => void }) {
-  const { t } = useI18n();
-  const live = useLive();
+  const { t, lang } = useI18n();
   const game = useStore(state => state.game);
   const other = useStore(state => state.other);
+  const scene = useStore(state => state.scene);
   const handle = useRef<HTMLDivElement>(null);
   const names = useRef<(HTMLSpanElement | null)[]>([]);
   const place = (element: HTMLElement | null, slab: Slab) => {
@@ -26,12 +26,11 @@ export function Prints({ pass }: { pass: (photos: number) => void }) {
     prints.forEach((slab, k) => place(names.current[k], slab));
     if (!handle.current) return;
     lay(handle.current, prints[0]);
-    const text = t.sliders.at(t.racing.zoneNames[zone], photo + 1, PHOTOS);
+    const text = scene !== null ? sceneName(lang, scene) : t.sliders.at(t.racing.zoneNames[zone], photo + 1, PHOTOS);
     if (handle.current.getAttribute('aria-valuetext') === text) return;
     handle.current.setAttribute('aria-valuenow', String(photo + 1));
     handle.current.setAttribute('aria-valuetext', text);
   });
-  if (!live) return null;
   const onKey = (event: KeyboardEvent) => {
     const step = STEPS[event.key];
     const now = Number(event.currentTarget.getAttribute('aria-valuenow'));
@@ -43,7 +42,7 @@ export function Prints({ pass }: { pass: (photos: number) => void }) {
   };
   return (
     <>
-      <div ref={handle} className="slider" role="slider" tabIndex={0} aria-label={t.race.pass} aria-valuemin={1} aria-valuemax={PHOTOS} onKeyDown={onKey} />
+      <div ref={handle} className="slider" data-piece="print" role="slider" tabIndex={0} aria-label={t.race.pass} aria-valuemin={1} aria-valuemax={PHOTOS} onKeyDown={onKey} />
       {other !== null &&
         [game, other].map((one, k) => (
           <span

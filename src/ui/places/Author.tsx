@@ -8,8 +8,9 @@ import { Compare } from '../controls/Compare';
 import { ExternalLink } from '../controls/ExternalLink';
 import { PlanetHandle } from '../Handles';
 import { useFrame } from '../lay';
+import { WayUp } from '../Navigation';
 import { Names } from '../orbitarium/Names';
-import { stage, useLive } from '../stage';
+import { stage } from '../stage';
 import type { PlaceProps } from './props';
 
 /** An open Orbitarium: one planet of it on the stand, or half of it beside the same half of another one. */
@@ -18,13 +19,16 @@ export function Author({ titleRef, columnRef }: PlaceProps) {
   const author = useStore(state => state.author);
   const other = useStore(state => state.other);
   const body = useStore(state => state.body);
-  const [choosing, setChoosing] = useState(false);
+  /** Whose list of names is open: with another author in its place, nobody's. */
+  const [chooser, setChooser] = useState<number | null>(null);
+  const choosing = chooser === author;
   const { model, liveUrl, sourceUrl, prompt } = orbitArena[author];
   const name = t.author.bodyNames[body];
   const asked = promptKeys.find(key => key === prompt) ?? archive.benchmarks.orbitarium.currentPrompt;
   return (
     <>
       <section ref={columnRef} className={`column author arrives ${choosing ? 'is-choosing' : ''}`}>
+        <WayUp />
         <h1 ref={titleRef} className="place-title" tabIndex={-1}>
           {model}
         </h1>
@@ -48,7 +52,7 @@ export function Author({ titleRef, columnRef }: PlaceProps) {
               {t.actions.asked}
             </a>
           )}
-          <Compare key={author} arena={orbitArena} open={author} other={other} onOpen={setChoosing} />
+          <Compare key={author} arena={orbitArena} open={author} other={other} onOpen={open => setChooser(open ? author : null)} />
         </div>
         <Names label={t.author.bodies} className="author__bodies" items={BODIES.map(id => ({ id, name: t.author.bodyNames[id] }))} chosen={body} choose={setBody} />
       </section>
@@ -61,10 +65,8 @@ export function Author({ titleRef, columnRef }: PlaceProps) {
 /** Says that the planet turns, and once it was turned, how to put it back. */
 function Turn() {
   const { t } = useI18n();
-  const live = useLive();
   const [turned, setTurned] = useState(false);
   useFrame(({ spin }) => setTurned(Math.abs(spin.turn) > 1 || Math.abs(spin.tilt) > 1));
-  if (!live) return null;
   // The button goes away as the planet arrives: the focus goes on to the planet.
   const reset = () => {
     stage.studio?.resetPlanet();

@@ -1,4 +1,4 @@
-/* global window, GPUSupportedFeatures, GPUDevice, GPURenderPassEncoder, GPUCanvasContext */
+// @ts-nocheck: it changes the graphics classes of the browser.
 // Runs in the page of a WebGPU project, before its own code. The project keeps its renderer; this keeps what it hands to
 // the graphics card, so that one planet can be drawn again with the same maps, numbers and shader, laid flat.
 

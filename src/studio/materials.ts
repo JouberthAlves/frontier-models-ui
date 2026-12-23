@@ -10,9 +10,9 @@ import type { LightUniforms } from './lamp';
 import { PHOTOS, PRINT, ringMiddle } from './measures';
 
 const u = <T>(value: T): IUniform<T> => ({ value });
-export type Uniforms = Record<string, IUniform>;
+type Uniforms = Record<string, IUniform>;
 
-export interface Coat {
+interface Coat {
   /** Colour of the paint, linear. */
   colour: [number, number, number];
   rough: number;

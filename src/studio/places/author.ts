@@ -1,12 +1,13 @@
 import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
 import { orbitArena } from '../../data/archive';
-import { mapSrc } from '../../data/assets';
+import { largeMapSrc, mapSrc, wantsLarge } from '../../data/assets';
 import { poseOf } from '../../data/poses';
 import { clamp, clamp01, mix, mod, RAD, smooth, type Spring } from '../../lib/math';
 import { part, sweepAngle } from '../pose';
-import { box, type Subject } from '../shots';
+import { box, mixShots, type Subject } from '../shots';
 import type { Frame, View } from '../types';
 import { closeup, type Closeup } from './frame';
+import { createLargeMaps } from './largeMaps';
 import { leads } from './leads';
 import { OPEN } from './orbitarium';
 import type { PlaceMaker } from './place';
@@ -14,11 +15,12 @@ import { createPlanet, mixShapes, seat, shapeOf, standing, VIEW, type Print } fr
 import { createSaturn } from './saturn';
 
 /** The planet alone, and with its rings: the camera steps back for them. */
-const view = (box: Subject, radius: number): Closeup => ({
+const view = (box: Subject, radius: number, reach: Closeup['reach']): Closeup => ({
   beside: { ...VIEW, target: [0, 0, 0], wide: box, tall: box },
-  over: { el: VIEW.el, top: new Vector3(0, 1.02, 0), radius }
+  over: { el: VIEW.el, top: new Vector3(0, 1.02, 0), radius },
+  reach
 });
-const SHOT = { ball: { ...view(box(2.95, 2.85, 0.52, 0.47), 1), foot: true }, rings: view(box(5.4, 3.6, 0.5, 0.42), 2.45) };
+const SHOT = { ball: view(box(2.95, 2.85, 0.52, 0.47), 1, [1.02, 1.02]), rings: view(box(5.4, 3.6, 0.5, 0.42), 2.45, [2.45, 1.7]) };
 /** px over the globe for the names of two authors. */
 const NAMES = 34;
 /** How high the globe jumps while the axis leaves it, and how far the hand may tilt it. */
@@ -42,6 +44,7 @@ export const author: PlaceMaker = kit => {
   const { model, light } = kit;
   const planet = createPlanet(kit);
   const saturn = createSaturn(kit);
+  const large = createLargeMaps(kit);
   planet.root.add(...saturn.meshes);
 
   const hands: Hand[] = [0, 1].map(() => ({ turn: kit.spring(0, SENT), tilt: kit.spring(0, SENT) }));
@@ -71,6 +74,8 @@ export const author: PlaceMaker = kit => {
   const [lean, inverse] = [new Matrix4(), new Matrix4()];
 
   const src = (print: Print, side: 'left' | 'right') => mapSrc(orbitArena[print[side] ?? print.left].id, print.body);
+  const largeSrc = (print: Print, side: 'left' | 'right') => largeMapSrc(orbitArena[print[side] ?? print.left].id, print.body);
+  const largeOf = (print: Print) => (['left', 'right'] as const).map(side => large.of(largeSrc(print, side) ?? ''));
   const same = (a: Print | null, b: Print) => a !== null && a.body === b.body && a.left === b.left && a.right === b.right;
   const wanted = ({ author: left, other, body }: View): Print => ({ body, left, right: other === left ? null : other, maps: [null, null] });
 
@@ -126,14 +131,23 @@ export const author: PlaceMaker = kit => {
   }
   /** Lets go of the maps that nothing shows any more. */
   function tidy(keep: (Print | null)[]) {
+    large.keep(keep.flatMap(print => (print ? [largeSrc(print, 'left') ?? '', largeSrc(print, 'right') ?? ''] : [])));
     const used = new Set(keep.flatMap(print => (print ? [src(print, 'left'), src(print, 'right')] : [])));
     // The way back, and the way in again, go by the Earth of the author.
-    used.add(mapSrc(orbitArena[kit.view.author].id, 'earth'));
+    if (kit.amount('orbitarium')) used.add(mapSrc(orbitArena[kit.view.author].id, 'earth'));
     for (const file of held)
       if (!used.has(file)) {
         kit.pictures.release(file);
         held.delete(file);
       }
+  }
+  /** The large maps of what is on the globe, once it is alone there and nothing moves. */
+  function wantLarge(): string[] | null {
+    const print = wanted(kit.view);
+    const { turn, tilt } = hand;
+    if (kit.view.place !== 'author' || kit.amount('author') < 1 || opened < 1 || changed < 1 || turn.v || tilt.v || divide.v) return null;
+    if (!now || now.body !== print.body || now.left !== print.left || (print.right !== null && now.right !== print.right)) return null;
+    return [largeSrc(print, 'left'), print.right === null ? null : largeSrc(print, 'right')].filter(src => src !== null);
   }
   function close() {
     now = was = next = coming = ringed = null;
@@ -172,8 +186,8 @@ export const author: PlaceMaker = kit => {
     on: 'orbitarium',
     root: planet.root,
     shot(layout) {
-      const [near, far] = [closeup(SHOT.ball, layout, OPEN, NAMES * divide.x), closeup(SHOT.rings, layout, OPEN, NAMES * divide.x)];
-      return { ...near, x: mix(near.x, far.x, wide.x), y: mix(near.y, far.y, wide.x), scale: near.scale * (far.scale / near.scale) ** wide.x };
+      const [near, far] = [SHOT.ball, SHOT.rings].map(view => mixShots(closeup(view, layout, OPEN), closeup(view, layout, OPEN, NAMES), divide.x));
+      return mixShots(near, far, wide.x);
     },
     prepare: async () => {
       if (kit.view.place === 'author') await request();
@@ -230,8 +244,9 @@ export const author: PlaceMaker = kit => {
       const rib = opening ? sweepAngle(share) : was ? sweepAngle(smooth(changed)) : null;
       middle.copy(light.uBall.value);
       if (share === 1) light.uPeel.value = 10;
-      planet.print('Now', now, nowTurn);
-      if (was) planet.print('Was', was, wasTurn);
+      planet.print('Now', now, nowTurn, largeOf(now));
+      if (was) planet.print('Was', was, wasTurn, largeOf(was));
+      else planet.forget();
       const split = divide.x > 0.002 ? sweepAngle(1 - divide.x / 2) : null;
       // On the way out the moving rib takes the one in the middle with it.
       const taken = share === 0 || (opening && rib !== null && split !== null && split >= rib);
@@ -289,6 +304,7 @@ export const author: PlaceMaker = kit => {
     },
     write(frame, amount) {
       if (!amount) close();
+      else if (wantsLarge(2 * frame.globe.r * Math.min(window.devicePixelRatio, 2))) large.settle(wantLarge);
       frame.crown = crown(frame.globe);
       frame.spin.turn = Math.round(mod(hand.turn.x / RAD + 180, 360) - 180);
       frame.spin.tilt = Math.round(hand.tilt.x / RAD);
@@ -296,6 +312,7 @@ export const author: PlaceMaker = kit => {
     dispose() {
       planet.dispose();
       saturn.dispose();
+      large.dispose();
     }
   };
 };

@@ -77,4 +77,3 @@ export function createBackdrop(renderer: WebGLRenderer) {
     }
   };
 }
-export type Backdrop = ReturnType<typeof createBackdrop>;

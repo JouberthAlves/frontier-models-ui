@@ -1,5 +1,4 @@
 // Porto Lume (GPT-6.3 Astra Max). ?dev exposes window.dev, the hooks of the game's own checks; &still stops its clock.
-/* global window */
 import { run } from './lib.mjs';
 
 await run({

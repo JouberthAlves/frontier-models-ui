@@ -1,91 +1,105 @@
 # AGENTS.md
 
-Instruções para qualquer agente (Claude Code, Codex, Cursor…) que mexa neste repo. Leia inteiro antes da primeira edição.
+Para qualquer agente ou pessoa que mexa neste repo. Leia inteiro antes da primeira edição.
 
 ## O que é
 
-Site para navegar pelos projetos do arquivo **Frontier Models** (`bielxdh3/Frontiers-Models`): os 7 jogos de corrida e os 6 sistemas solares que modelos de IA fizeram a partir de dois pedidos, mais as execuções antigas. As quantidades vêm dos dados.
+Site para navegar pelos projetos do arquivo **Frontier Models** (`bielxdh3/Frontiers-Models`): os jogos de corrida e os Sistemas Solares ("Orbitarium") que modelos de IA fizeram a partir de dois pedidos, mais as execuções antigas. As quantidades vêm dos dados.
 
-O visitante está dentro de um planetário. No meio, uma maquete é o projetor: um globo de 6 gomos (um por autor do Orbitarium) e 7 anéis (um por jogo). O que ele gira muda o que aparece na cúpula: um planeta em cima, 7 fileiras de fotos da volta no horizonte.
+É uma foto de produto em que dá pra mexer: em cima de uma mesa laranja, sob uma luz só, está uma maquete com um globo (um gomo por autor do Orbitarium), anéis de fotos (um por jogo), base com gaveta e manivela. O site não rola: cada item do menu leva a câmera a uma parte da maquete.
 
-**O contrato é `_spec/spec-v5.md`.** Ele vale sobre este arquivo. Enquadramento e movimento vieram de `_spec/esqueleto-cupula/`; a entrada, de `_spec/entrada/`. As specs v1 a v4 e a pasta `design/` são do site antigo, só histórico.
+| Leia | Quando |
+|---|---|
+| [`_spec/spec-v6.md`](_spec/spec-v6.md) | Sempre. É o contrato do desenho: cor, letra, luz, movimento, o que cada tela mostra. Vale sobre este arquivo |
+| [`_spec/lugares.md`](_spec/lugares.md) | Antes de mexer em `src/studio` ou criar uma tela. É o guia do motor |
+| `_spec/antigas/`, `design/` | Nunca como regra. São versões que o dono descartou |
+
+A abertura foi aprovada pelo dono e é a régua das outras telas: mesma mesa, mesma luz, mesmo acabamento. Ou é objeto na mesa, com luz e sombra de verdade, ou é tinta direto no laranja. Nada de painel, cartão flutuante, brilho, vidro fosco ou borda.
 
 ## Regras que não se quebram
 
 1. **Nada de ranking.** Nenhuma nota, posição, pódio, vencedor ou "melhor", na tela, no código ou nos dados. Nunca mostrar FPS, contagem de testes nem `reported_verification`. Ordem de exibição = `current_arena` do `RUNS.json`.
-2. **Nunca escrever no repo de benchmarks.** O sync só lê com `git show`.
+2. **Nunca escrever no repo de benchmarks.** O sync só lê, com `git show` e `git ls-tree`.
 3. **Link de código** sempre para a cópia arquivada, no commit de `archive.json`, nunca para o repo de origem do modelo.
-4. **Não inventar.** O pedido exato dos Orbitariums atuais não está confirmado no arquivo: dizer "da geração do V2", nunca "recebeu o V2".
-5. **PT e EN completos.** Todo texto da tela vive em `src/i18n/pt.ts` e `en.ts` (o tipo de `en` é o de `pt`, então texto faltando não compila). Os trechos dos pedidos vivem em `src/data/prompts.ts` e o inglês deles é o texto exato do original.
+4. **Não inventar o pedido.** Quem recebeu o quê sai do campo `prompt` do `RUNS.json`. Quatro Orbitariums atuais receberam o V3. Sobre os outros o arquivo não confirma o pedido: dizer "da geração do V2", nunca "recebeu o V2".
+5. **PT e EN completos.** Todo texto da tela vive em `src/i18n` (o tipo do inglês é o do português: faltou texto, não compila). Os trechos dos pedidos vivem em `src/data/prompts.ts`, e o inglês deles é o texto exato do original.
 6. **Tudo por teclado e por botão.** O que a mão faz na maquete também existe em HTML. Alvo de 44 px, foco visível.
-7. Nenhum arquivo passa de 500 linhas. Código, nomes e comentários em inglês; comentário só quando o motivo não é óbvio.
-8. Sem travessão nos textos do site. Nada abaixo de 13 px; texto corrido a partir de 16 px.
+7. Nenhum arquivo de código passa de 500 linhas. Código, nomes e comentários em inglês; comentário só quando o motivo não é óbvio. Na mesma pasta, dois nomes nunca diferem só em maiúscula (`Room.tsx` e `room.ts`): no Windows e no macOS o import pega o errado.
+8. Sem travessão nos textos do site. Nada abaixo de 14 px; texto corrido a partir de 16 px.
+9. Cor própria só em três coisas: tinta `#181918`, creme `#eee8df` e vermelho `#b3261a` (pega da manivela e ponto do traçado). O resto da cor vem das fotos e dos planetas.
+10. A página nunca rola, e nada passa da largura da janela de 375 a 1920 px.
 
 ## Onde fica cada coisa
 
 | Pasta | O que é |
 |---|---|
-| `src/entry/` | A chapa de metal e a entrada. `plate.ts`, `plate.css` e `readable.ts` são escritos dentro do `index.html` pelo plugin do `vite.config.ts`: aparecem antes de qualquer script. No build, o plugin `first-paint` põe também a folha de estilo dentro do `index.html` |
-| `src/state/` | Lugar e escolhas (`store.ts`), ligados à URL (`routes.ts`), e o som da volta. Girar os anéis com o som tocando leva o som junto (evento `seek`) |
-| `src/dome/` | O motor, sem React. Recebe estado e tamanhos, devolve eventos e posições. Nunca escreve texto na tela |
-| `src/ui/` | O HTML por cima. `room.ts` é a porta para o motor, `useStage.ts` mede a página e recebe de volta onde cada bloco vai |
-| `src/data/` | `archive.json` e `tracks.json` (gerados) e as funções que os leem |
-| `src/styles/` | CSS puro. Cores e medidas em `:root`, em `base.css` |
+| `src/entry/` | O que existe antes da página. `plate` e `readable` (a mesa na sombra e a lista de projetos sem JavaScript) e `head.ts` (título, descrição e imagem para buscadores e conversas) são escritos no HTML por `vite.config.ts`, que no build também gera a mesma página em inglês em `/en/`. `entry.ts` é a animação de abertura |
+| `src/state/` | Lugar e escolhas (`store.ts`), ligados ao endereço (`routes.ts`); os eventos do motor (`studioEvents.ts`); o som da volta (`lapSound.ts`); o guia (`guide.ts`); com ou sem placa de vídeo (`version.ts`) |
+| `src/studio/` | O motor 3D, sem React. Recebe estado e medidas, devolve eventos e posições. Nunca escreve texto na tela |
+| `src/ui/` | O HTML por cima: `places/` (uma página por lugar), `stage.ts` (a única porta para o motor), `useStage.ts` (mede a página), `lay.ts` (põe HTML em cima de uma peça), `Handles.tsx` (as peças pelo teclado), `Guide.tsx` e `guide/` (as dicas, só para quem disse sim), `still/` (a versão com fotos) |
+| `src/data/` | `archive.json`, `tracks.json` e `planetPoses.json` (gerados), e as funções que os leem. Endereços de imagem e som em `assets.ts` |
+| `src/i18n/` | Os textos: um arquivo por lugar, com PT e EN juntos; o que é de todos em `pt.ts` e `en.ts` |
+| `src/styles/` | CSS puro. Cores e medidas em `:root`, em `base.css`; `1 u` é um centésimo da largura da composição 16:9 |
+| `src/lib/` | Conta, imagens, conexão, placa de vídeo, movimento reduzido |
+| `scripts/` | Tudo o que gera `src/data` e `public`. Cada arquivo diz no topo o que faz e como se usa |
 | `public/` | Imagens e sons gerados, versionados: o deploy não tem o repo de benchmarks |
+
+A página não carrega `three`: de `src/studio`, `src/ui` importa só tipos e arquivos que também não o importam (`frame.ts`, `input.ts`, `places/table.ts`…). O motor entra por `entry/studioCode.ts`, e só para quem vai ver o 3D.
 
 ### O caminho de uma escolha
 
-1. Clique num botão ou gesto no canvas (`dome/input.ts` → evento → `state/domeEvents.ts`) chama uma função do `store.ts`.
-2. O store muda, escreve a URL e avisa o React.
-3. Depois de cada render, `useStage` mede título, faixa de ações e console e chama `dome.update(estado, medidas)`.
-4. O motor escolhe o enquadramento (`dome/framing.ts`, tudo descrito em pixels da tela) e devolve a âncora do bloco daquele lugar.
-5. A cada quadro o motor chama quem segue `room.follow`: etiquetas, traçado, dica e controles de teclado se posicionam por ref, sem render.
+1. Um clique no HTML chama uma função do `store.ts`. Um gesto na maquete vira evento (`studio/input.ts`) e chega à mesma função por `state/studioEvents.ts`.
+2. O store muda, escreve o endereço e avisa o React.
+3. Depois de cada render, `useStage` mede o que o texto deixou livre e chama `studio.update(estado, medidas)`.
+4. O motor leva a câmera, move as peças e, a cada quadro, reescreve um objeto só, o `Frame`: onde está cada coisa na tela.
+5. Quem precisa ficar em cima de uma peça segue o `Frame` com `useFrame` e escreve em refs. Nenhum quadro passa por render do React.
 
-O three.js fica num pedaço separado (`dome/stage.ts`), baixado durante a chapa. Nada em `src/ui` pode importar arquivo que importe `three`.
+### Os arquivos de um lugar
 
-### Sala parada e movimento reduzido
+| | Motor | Página | Texto |
+|---|---|---|---|
+| Corrida | `studio/places/racing.ts` | `ui/places/Racing.tsx`, `styles/places/racing.css` | `i18n/racing.ts` |
 
-- Sem placa de vídeo, sem WebGL2 ou com o contexto perdido, `StillRoom.tsx` entra no lugar do canvas: a foto da sala e as mesmas fileiras e planeta em `<img>`. O resto da página é o mesmo.
-- As fotos da sala são o quadro final da entrada com a luz acesa e nada projetado: `public/room-1440.webp` (janela de 1950 × 900) e `public/room-390.webp` (792 × 1040, para janela em pé). O tamanho importa: `ui/roomPhoto.ts` calcula por ele o recorte da maquete, que fica na frente das fileiras. Mudou a câmera do início ou a luz, refazer as duas.
-- O motor continua dando as posições nesse modo, já assentadas: nada viaja, nenhum quadro novo com a sala parada.
-- `prefers-reduced-motion`: o 3D continua, sem descida, sem ociosidade e sem viagem de câmera.
-- `?3d` no endereço, antes do `#` (`/?3d#/corrida`), força o 3D em navegador sem placa, para tirar prints. Sem ele, navegador headless mostra a sala parada.
-- A entrada toca uma vez por sessão. Para pular: link direto para um lugar, ou `sessionStorage['fm-entry'] = '1'`.
-
-### Celular deitado
-
-Janela com menos de 500 px de altura e de 600 a 1095 de largura: `.foot` (ações, aviso e console) vira uma coluna de `--side` à direita e o palco fica com o resto. O motor não sabe disso: `useStage` mede a largura do canvas e diz que console e ações têm altura 0. As consultas `@media` de tela estreita incluem esse caso.
-
-### O planeta que gira
-
-Com um autor aberto, arrastar o planeta gira o planeta (gestos na spec, item 5.1; contas e arquivos em `_spec/giro-do-planeta.md`). Parado é a foto do projeto; na mão vira um globo, desenhado no mesmo plano da foto:
-
-- `dome/spin.ts`: ângulos, atrito, limite, setas e o aceno da primeira vez. `core.spin` é lido por todos.
-- `dome/planet.ts`: qual planeta está na cúpula, o círculo da troca, quando pedir e quando soltar os mapas.
-- `dome/model.ts`: arquivos de cada planeta e números para o sombreador. `dome/planetShader.ts`: a esfera, a luz e os anéis.
-- `data/planetPoses.json` (gerado) diz a pose de cada foto. Astro sem entrada ali mostra só a foto e não gira.
-
-Os nomes `uTo`, `uToScale` e `uLight` do material do planeta são lidos de fora: não trocar.
-
-### O chão
-
-O dono escolheu água e pistas (spec, item 2; fonte em `_spec/entrada/chao-agua-pistas.js`). `src/dome/water.ts` é a peça, com o sombreador em `waterShaders.ts`; `circuits.ts` diz onde cada circuito fica em cada formato de janela. O desenho só continua enquanto algo se mexe: o giro lento começa 8 s depois do último toque, vai a 30 quadros por segundo e para numa foto depois de uma volta (2 min).
+O mesmo vale para `race` (jogo aberto), `orbitarium`, `author` (Orbitarium aberto), `prompts` e `archive`. Na abertura (`home`) o estilo está em `styles/home.css` e o texto em `pt.ts` e `en.ts`. Os lugares são registrados em `studio/places/index.ts` e `ui/places/index.ts`; os nomes, em `Place` (`state/store.ts`); o endereço, em `state/routes.ts`. Como se escreve um: `_spec/lugares.md`.
 
 ### A luz
 
-Regra em `_spec/spec-v5.md`, item 4: só brilha o que é fonte de luz. `src/dome/glow.ts` desenha a sala de novo, pequena e só com as fontes (`onlySources`, em `stage.ts`), espalha e soma por cima. Fonte nova no sombreador usa `uSource` para se desenhar mais grossa e mais forte nessa passagem. `src/dome/halo.ts` é a luz em volta do planeta e lê a foto pelos uniforms `uTo`, `uToScale` e `uLight` de `planet.ts`. O neon do traçado é CSS, em `track.css`. Mudou a luz, refazer as fotos da sala e o `og.jpg`.
+Sem mapa de sombra e sem luz assada. Cada ponto da cena calcula quanto da lâmpada cada peça tapa (`studio/glsl/light.ts`; papéis, aro e anéis de Saturno em `extras.ts`). Por isso as medidas das peças moram num lugar só, `studio/measures.ts`: a peça e a sombra leem o mesmo número. A posição e a força da lâmpada estão em `studio/lamp.ts`.
 
-## Como adicionar um projeto novo
+### Sem placa de vídeo
 
-1. Atualizar o clone do repo de benchmarks e rodar o sync no commit novo (comandos no `README.md`). Trocar o `DEFAULT_COMMIT` em `scripts/sync.mjs`.
-2. Racing: o sync gera cenas, folha da volta, traçado e som. Gravação muito mais longa que a volta (modelo gravado em máquina lenta) vira uma volta montada com trechos dela (`scripts/lib/sound.mjs`). Se um print tiver contador de FPS gravado, acrescentar a caixa em `OVERLAYS`, no mesmo script.
-3. Orbitarium: dizer em `scripts/lib/planetProjects.mjs` como chegar a cada astro dentro do projeto novo e rodar `scripts/planet-maps.mjs` com a pasta do build dele. Depois escolher a fatia dele na tabela de `scripts/globe.mjs` e rodar.
-4. A quantidade de anéis, gomos, fileiras e lugares do arquivo sai dos dados. Conferir a legibilidade: 7 anéis e 6 gomos foram o que se testou.
-5. Se mudou o pedido atual, atualizar o trecho em `src/data/prompts.ts`. Se há pedido com cena nova, dar nome a ela em `src/data/scenes.ts`.
+Sem GPU, sem WebGL2 ou com o contexto perdido, `state/version.ts` escolhe a versão com fotos. A página é a mesma; no lugar do motor entra `ui/still/engine.ts`, que cumpre as mesmas promessas (`Studio`, em `studio/types.ts`), e `ui/still/Room.tsx` mostra as fotos de `public/still`. Quem está nela não baixa o three.js, e quem tem placa não baixa as fotos.
+
+As fotos saem do próprio motor, por `scripts/still.mjs`. Mudou a luz, uma peça, uma câmera ou a lista de projetos, refazer. O script abre o motor trocando trechos do código (`scripts/lib/stillStudio.mjs`): se um trecho mudou de lugar, ele para e diz qual.
+
+Uma linha no pé (`ui/Notice.tsx`) avisa que são fotos. Com `prefers-reduced-motion` o 3D continua, sem viagem de câmera nem giro sozinho, e a mesma linha diz isso.
+
+## Rodar e conferir sem placa de vídeo
+
+- `?3d` no endereço, antes do `#` (`/?3d#/corrida`), força o 3D em navegador sem placa. Sem ele, navegador headless mostra a versão com fotos.
+- A entrada toca uma vez por sessão. Para pular: link direto para um lugar, ou `sessionStorage['fm-entry'] = '1'`.
+- Mexeu em `src/studio/glsl`, reinicie o servidor antes de olhar.
+- Os scripts que abrem navegador usam o Playwright, que não está no `package.json`: ver o `README.md`.
+
+## Como entra uma execução nova
+
+Comandos completos no topo de cada script. Sempre nesta ordem, porque um passo lê o que o outro escreveu.
+
+1. **Sync.** Atualizar o clone do repo de benchmarks e rodar `npm run sync -- --commit <sha>`. Trocar o `DEFAULT_COMMIT` de `scripts/sync.mjs` pelo mesmo commit: é ele que diz de onde vieram os dados do site, e nenhum documento repete o número. O sync apaga as fotos de volta de quem saiu da lista atual.
+2. **Corrida nova: prints do jogo.** O sync já deixa as fotos do arquivo, menores. Para as boas, escrever `scripts/shots/<id>.mjs` (como pôr o carro em cada ponto da volta), rodar com uma cópia da pasta do jogo e publicar com `scripts/shots/publish.mjs <id> --masters <pasta> --cover <imagem>`. Com esse arquivo ali, o próximo sync não troca mais as fotos dela. A capa é a foto dentro do traçado; o recorte se ajusta em `ui/track/photo.ts`.
+3. **Corrida nova: conferir.** O traçado (cada modelo inventou o seu formato de `track.json`: `scripts/lib/track.mjs`), as cenas fixas e o som. O nome de cada cena em `src/data/scenes.ts` tem que valer para a foto de todos os jogos; cena sem nada para ver vai em `BLANK`. Nenhum print pode mostrar FPS.
+4. **Orbitarium novo: mapas dos astros.** Dizer em `scripts/lib/planetProjects.mjs` (WebGPU) ou `planetProjectsGl.mjs` (WebGL) como chegar a cada astro (no WebGPU, também a curva de cor, em `planetTone.mjs`) e rodar `scripts/planet-maps.mjs <id> <pasta do build>`. Num projeto WebGL a pose de cada astro entra antes, à mão, em `planetPoses.json`. A lista `LARGE` diz quais astros ganham mapa de 4096. Mapa que a luz da mesa apaga ou estoura se corrige em `INK`, em `src/data/poses.ts`.
+5. **Papel do globo.** Escolher o pedaço da Terra do autor novo em `CHOSEN`, em `scripts/globe.mjs`. Rodar o script duas vezes: sem opção e com `--large <pasta>`, a pasta dos mapas grandes que o `planet-maps.mjs --large <pasta>` guardou.
+6. **Autor da frente.** Os três gomos da frente da abertura foram escolhidos pelo desenho: vizinhos bem diferentes. Mudou a lista de autores, conferir `FRONT_AUTHOR` em `studio/measures.ts`, e usar o mesmo em `facts.front`, em `scripts/still.mjs`.
+7. **Quem saiu da lista atual** vai para o Arquivo. Corrida: escolher a cena que vira miniatura em `scripts/lib/thumbs.mjs`. Orbitarium: pôr à mão uma imagem quadrada em `public/thumbs/<id>.webp`. Depois, `npm run sync -- --only thumbs`. Apagar o que era dele em `public/covers`, `public/planets`, `public/still` e `planetPoses.json`.
+8. **Pedido novo.** Trocar o trecho em `src/data/prompts.ts` (o inglês é o texto exato). Cena nova ganha nome em `src/data/scenes.ts`.
+9. **Fotos e imagem de link.** Rodar `scripts/still.mjs` e `scripts/og.mjs`.
+10. **Olhar.** Anéis, gomos, fileiras e textos se ajustam sozinhos à quantidade. O que foi testado é 7 jogos e 6 Orbitariums.
 
 ## Antes de entregar
 
-- `npm run build` e `npm run lint` limpos.
-- Prints dos 7 lugares em 375, 390, 768, 1024, 1440 e 1920 de largura, em 1366 × 640 e em 844 × 390, com `?3d` e sem.
-- Voltar e avançar do navegador, `Esc`, teclado inteiro, PT e EN.
-- Commit em inglês com prefixo `added:`, `updated:`, `fixed:` ou `deleted:`.
+- `npm run lint` (ESLint e tipos dos scripts) e `npm run build` (tipos do site e build) limpos.
+- Os 7 lugares em 375, 390, 768, 1024, 1440 e 1920 de largura, em 1366 × 640 e em 844 × 390 (celular deitado), com `?3d` e sem.
+- Voltar e avançar do navegador, `Esc`, teclado inteiro, PT e EN, `prefers-reduced-motion`.
+- A abertura não muda sem o dono pedir. Mexeu em `studio/`, comparar com o print de antes.
+- Commit em inglês, com prefixo `added:`, `updated:`, `fixed:` ou `deleted:`.

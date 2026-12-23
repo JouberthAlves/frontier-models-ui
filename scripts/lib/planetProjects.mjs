@@ -1,4 +1,4 @@
-/* global window, app, seen */
+/* global app, seen */
 // How to reach a planet inside each solar system: a line changed in the build on its way to the browser, a camera, and the
 // draw call that paints the ground. The functions named here run in the page of the project.
 import * as skins from './planetSkins.mjs';

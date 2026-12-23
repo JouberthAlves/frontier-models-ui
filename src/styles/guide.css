@@ -1,0 +1,42 @@
+/* The guide: tags of the same cream paper as the one by the crank, ink lines on the table, and dots of paper where a
+   piece is dark. Nothing blinks, and nothing covers the page. */
+.guide-switch { margin-right: max(0.5 * var(--u), 2px); }
+/* On: the same tag that marks the place in the menu. */
+.language .guide-switch[aria-pressed='true'] span { border-color: transparent; border-radius: 5px; background: var(--cream); box-shadow: 0 0 0 0.36em var(--cream); }
+
+.guide { position: absolute; inset: 0; transition: opacity 0.15s; }
+.guide.is-away { opacity: 0; }
+.guide.is-lost, .guide-ask.is-lost { visibility: hidden; }
+.guide.is-away button { pointer-events: none; }
+.guide > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+.guide__line { stroke-width: 1.5; stroke-dasharray: 1; animation: draw 0.32s ease-out both; }
+.guide__ink { stroke-width: 1.9; animation: appear 0.25s 0.1s both; }
+.guide__paper { fill: var(--cream); stroke: none; animation: appear 0.25s 0.1s both; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+
+.guide__tag { position: absolute; left: 0; top: 0; display: flex; align-items: center; width: max-content; border-radius: 8px; background: var(--cream); font-size: max(0.98 * var(--u), 14px); font-weight: 510; line-height: 1.12; animation: appear 0.3s both; }
+.guide__tag span { padding: 0.46em 0.35em 0.44em 0.8em; white-space: nowrap; }
+.guide__tag button { position: relative; align-self: stretch; display: grid; place-items: center; width: max(1.45 * var(--u), 27px); border-radius: 6px; }
+.guide__tag button:last-child { margin-right: 4px; }
+/* 44 px to press: over the words on one side, past the edge of the tag on the other. */
+.guide__tag button::after { content: ''; position: absolute; top: 50%; height: 44px; left: -17px; right: 0; translate: 0 -50%; }
+.guide__tag button:last-child::after { left: 0; right: -17px; }
+.guide__tag .icon { width: max(0.8 * var(--u), 15px); stroke-width: 2; }
+.guide__tag button:focus-visible { outline-offset: -4px; outline-width: 2px; box-shadow: none; }
+
+.guide-ask { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 0 max(1.2 * var(--u), 16px); font-size: max(1.12 * var(--u), 16px); font-weight: 430; line-height: 1.25; white-space: nowrap; animation: appear 0.4s both; }
+
+/* A small window: the words take two lines. */
+@media (max-width: 899.98px), (max-height: 559.98px) {
+  .guide__tag span { max-width: 13.2em; white-space: normal; text-wrap: balance; }
+}
+/* On a phone the end of the axis stands right beside it. */
+@media (max-width: 599.98px) {
+  .language .guide-switch { margin-right: 0; padding: 0 6px; }
+  .guide-ask { flex-wrap: wrap; width: 172px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide { transition: none; }
+  .guide__line { animation: appear 0.2s both; }
+  .guide__ink, .guide__paper, .guide__tag, .guide-ask { animation-duration: 0.2s; animation-delay: 0s; }
+}

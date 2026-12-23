@@ -4,6 +4,7 @@ import { useI18n } from '../i18n/i18n';
 import { PHOTOS } from '../lib/lap';
 import { go, openAuthor, useStore } from '../state/store';
 import type { Frame, Target } from '../studio/types';
+import { ellipseIn, LEAN } from './ellipse';
 import { useFrame } from './lay';
 import { stage, useLive } from './stage';
 
@@ -16,21 +17,12 @@ const LIGHT_STEP = [10, 5];
 const PLANET_STEP = 15;
 /** Smallest side of a handle, in px. */
 const TARGET = 44;
-/** Lean of the rings on screen at the start, in radians. */
-const LEAN = 0.24;
 
 function fit({ style }: HTMLElement, x: number, y: number, w: number, h: number, turn = 0) {
   const [across, down] = [Math.max(w, TARGET), Math.max(h, TARGET)];
   style.transform = `translate(${x - (across - w) / 2}px, ${y - (down - h) / 2}px) rotate(${turn}rad)`;
   style.width = `${across}px`;
   style.height = `${down}px`;
-}
-/** The leaning ellipse that a box was drawn around: its two diameters. */
-function ellipseIn({ w, h }: { w: number; h: number }): [number, number] {
-  const [c, s] = [Math.cos(LEAN) ** 2, Math.sin(LEAN) ** 2];
-  const long = Math.sqrt(Math.max(0, w * w * c - h * h * s) / (c - s));
-  const short = Math.sqrt(Math.max(0, h * h * c - w * w * s) / (c - s));
-  return [long, short];
 }
 function say(handle: HTMLElement, now: number, text: string) {
   if (handle.getAttribute('aria-valuetext') === text) return;
@@ -68,7 +60,6 @@ function useHandle(follow: (handle: HTMLElement, frame: Frame) => void): RefObje
 /** Turns the globe from author to author. Enter opens the one in front, or goes to the Orbitarium from the start. */
 export function GlobeHandle() {
   const { t } = useI18n();
-  const live = useLive();
   const home = useStore(state => state.place === 'home');
   const author = useStore(state => state.author);
   const handle = useHandle((element, { globe: { x, y, r }, wedge }) => {
@@ -77,7 +68,6 @@ export function GlobeHandle() {
     const front = home ? wedge : author;
     say(element, front + 1, orbitArena[front].model);
   });
-  if (!live) return null;
   const enter = () => {
     if (!home) return openAuthor(author);
     stage.studio?.turnGlobe(0);
@@ -87,6 +77,7 @@ export function GlobeHandle() {
     <div
       ref={handle}
       className="slider is-round"
+      data-piece="globe"
       role="slider"
       tabIndex={0}
       aria-label={t.sliders.globe}
@@ -101,7 +92,6 @@ export function GlobeHandle() {
 /** Turns the rings along the lap. */
 export function RingsHandle() {
   const { t } = useI18n();
-  const live = useLive();
   const home = useStore(state => state.place === 'home');
   const handle = useHandle((element, { rings, photo, zone }) => {
     const { x, y, w, h } = rings;
@@ -109,11 +99,11 @@ export function RingsHandle() {
     fit(element, x + (w - long) / 2, y + (h - short) / 2, long, short, home ? LEAN : 0);
     say(element, photo + 1, t.sliders.at(t.racing.zoneNames[zone], photo + 1, PHOTOS));
   });
-  if (!live) return null;
   return (
     <div
       ref={handle}
       className={`slider ${home ? 'is-round' : ''}`}
+      data-piece="rings"
       role="slider"
       tabIndex={0}
       aria-label={t.sliders.rings}
@@ -127,17 +117,16 @@ export function RingsHandle() {
 /** Turns the open planet to the sides and towards the visitor. */
 export function PlanetHandle() {
   const { t } = useI18n();
-  const live = useLive();
   const body = useStore(state => state.body);
   const handle = useHandle((element, { globe: { x, y, r }, spin: { turn, tilt } }) => {
     fit(element, x - r, y - r, 2 * r, 2 * r);
     say(element, turn, t.sliders.degrees(turn, tilt));
   });
-  if (!live) return null;
   return (
     <div
       ref={handle}
       className="slider is-round"
+      data-piece="planet"
       role="slider"
       tabIndex={0}
       aria-label={t.sliders.planet[body]}
@@ -150,7 +139,7 @@ export function PlanetHandle() {
 }
 
 /** Moves the lamp around the table and over it. In every place. */
-export function LightHandle({ onLight }: { onLight: () => void }) {
+export function LightHandle() {
   const { t } = useI18n();
   const live = useLive();
   const handle = useHandle((element, { globe: { x, y, r }, light: { around, height }, there }) => {
@@ -162,12 +151,12 @@ export function LightHandle({ onLight }: { onLight: () => void }) {
   if (!live) return null;
   const push = (across: number, up: number) => {
     stage.studio?.moveLight(across * LIGHT_STEP[0], up * LIGHT_STEP[1]);
-    onLight();
   };
   return (
     <div
       ref={handle}
       className="slider is-round"
+      data-piece="light"
       role="slider"
       tabIndex={0}
       aria-label={t.sliders.light}

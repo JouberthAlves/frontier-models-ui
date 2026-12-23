@@ -5,6 +5,8 @@ import { CRANK, FIRST_WEDGE, FRONT_RIB, LEAN, RING, RINGS, WEDGE, WEDGES } from 
 export interface RingPose {
   /** Its top, along the axis of the rings, from the middle of the globe. */
   height: number;
+  /** How much of that is its answer to the pointer. */
+  raised: number;
   /** Added to its radius: the ring opens, and stays as wide as it was. */
   grow: number;
   /** 0: the photos lie on the ring. 1: they stand on its outer edge and look out. In between, a wave goes from left
@@ -58,7 +60,7 @@ export interface Pose {
 export function createPose(): Pose {
   return rest({
     lean: 0, globe: 0, tilt: 0, hop: 0, axis: 1, cup: 0, peel: 0, lap: 0, crank: 0, drawer: 0, ringLean: 0, ringTurn: 0, arc: [0, 0], whole: 0,
-    rings: Array.from({ length: RINGS }, () => ({ height: 0, grow: 0, stand: 0, tall: 0, elected: 0, lifts: [0, 0, 0, 0], gone: -1, fan: 1 }))
+    rings: Array.from({ length: RINGS }, () => ({ height: 0, raised: 0, grow: 0, stand: 0, tall: 0, elected: 0, lifts: [0, 0, 0, 0], gone: -1, fan: 1 }))
   });
 }
 
@@ -72,7 +74,7 @@ export function rest(pose: Pose): Pose {
   pose.arc[1] = Math.PI;
   for (const ring of pose.rings) {
     ring.height = RING.y;
-    ring.grow = ring.stand = ring.elected = ring.lifts[1] = ring.lifts[3] = 0;
+    ring.raised = ring.grow = ring.stand = ring.elected = ring.lifts[1] = ring.lifts[3] = 0;
     ring.gone = -1;
     ring.tall = 0.2;
     ring.fan = 1;

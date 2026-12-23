@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { olderRuns, type Benchmark, type Run } from '../../data/archive';
-import { thumbSrc } from '../../data/assets';
+import { largeThumbSrc, thumbSrc } from '../../data/assets';
 import { promptLabel } from '../../data/prompts';
 import { useI18n } from '../../i18n/i18n';
 import { clamp01 } from '../../lib/math';
@@ -66,7 +66,7 @@ export function Prints() {
       fit(button, olderRuns[i], small);
       layOn(button, prints[i], small.w, small.h);
       item.style.clipPath = i === top ? '' : under;
-      button.style.setProperty('--ink', String(clamp01(1 - 4 * prints[i].near)));
+      button.style.setProperty('--inked', String(clamp01(1 - 4 * prints[i].near)));
     });
     for (const run of shown) {
       const index = olderRuns.indexOf(run);
@@ -140,6 +140,7 @@ export function Prints() {
                   <button
                     type="button"
                     className={item.thumb ? 'print' : 'print is-slip'}
+                    data-older={i}
                     aria-label={t.archive.pick(`${item.model}${item.prompt ? ` ${promptLabel(item.prompt)}` : ''}`, t.places[benchmark])}
                     inert={older !== null}
                     onClick={() => pickOlder(item.key)}
@@ -176,7 +177,7 @@ export function Prints() {
           className="picked"
           inert={item.key !== older}
         >
-          {!live && item.thumb && <img src={thumbSrc(item.id)} alt="" />}
+          {!live && item.thumb && <img src={largeThumbSrc(item.id)} alt="" />}
           <Picked run={item} />
         </div>
       ))}

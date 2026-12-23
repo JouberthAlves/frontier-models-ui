@@ -1,5 +1,4 @@
 // Costa Dourada (Fable 5.2). window.__game is the game; the photos repeat what its tools/verify.mjs did.
-/* global window */
 import { run } from './lib.mjs';
 
 await run({

@@ -60,7 +60,9 @@ void main() {
   // of the base.
   float away = length(vAt.xz);
   float foot = max(away - ${f(BASE.bottomRadius - 0.014)}, 0.);
-  float canopy = (1. - smoothstep(.7, 3.1, length(vAt.xz - uCanopy))) * .46;
+  // Once the lamp leaves its place its shadows go under the words: there the room takes less away from them. 0 at the start.
+  float moved = smoothstep(0., .7, max(abs(uStain.x), .6 * abs(uStain.y)));
+  float canopy = (1. - smoothstep(.7, 3.1, length(vAt.xz - uCanopy))) * .46 * (1. - .9 * moved);
   float contact = .5 * (1. - foot / sqrt(foot * foot + ${f((BASE.top - FLOOR) ** 2)})) + .4 * exp(-foot * 34.);
 #ifdef FULL
   // Rings that stand apart let the room in between them, and there are words on the table under them.
@@ -68,14 +70,14 @@ void main() {
 #endif
   float room = 1. - uModel * (1. - (1. - canopy) * (1. - contact));
 #ifdef FULL
-  room *= platesLight(vAt, ray).y * ringsContact(vAt) * (1. + .05 * uApart);
+  room *= platesLight(vAt, ray).y * ringsContact(vAt) * (1. + .075 * uApart);
 #endif
 
   float tone = 1. + ((felt.z - .5) * .07 + (fibre.z - .5) * .06) * grain + (cloud.w - .5) * .07;
   // Far light bounced on more orange before it arrived.
   vec3 aged = mix(vec3(1.), vec3(1., .96, .66), smoothstep(3., 11., vPaper.y));
   // The stain lies beside the text. Carried over it by the lamp it has to leave the ink readable.
-  float deep = mix(.88, .97, smoothstep(0., .7, abs(uStain.x)));
+  float deep = mix(.88, .97, moved);
 #ifdef FULL
   deep = max(deep, .97 * uText);
 #endif

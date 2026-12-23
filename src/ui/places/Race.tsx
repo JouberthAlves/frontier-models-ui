@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { promptKeys, racingArena, archive } from '../../data/archive';
-import { sceneName } from '../../data/scenes';
+import { sceneName, scenesOf } from '../../data/scenes';
 import { arenaTracks } from '../../data/tracks';
 import { useI18n } from '../../i18n/i18n';
 import { fractionAt, PHOTOS } from '../../lib/lap';
 import { mod } from '../../lib/math';
-import { lapFraction, seekLap, toggleLap, useLapSound } from '../../state/lapSound';
+import { lapFraction, seekLap, toggleLap, useLapFailed, useLapSound } from '../../state/lapSound';
 import { formatRoute } from '../../state/routes';
 import { getState, setScene, useStore } from '../../state/store';
 import '../../styles/places/race.css';
@@ -14,6 +14,7 @@ import { ExternalLink } from '../controls/ExternalLink';
 import { Icon } from '../controls/Icon';
 import { trackSize } from '../heading';
 import { useFrame } from '../lay';
+import { WayUp } from '../Navigation';
 import { Prints } from '../racing/Prints';
 import { Scenes } from '../racing/Scenes';
 import { stage } from '../stage';
@@ -26,13 +27,17 @@ export function Race({ titleRef, columnRef }: PlaceProps) {
   const game = useStore(state => state.game);
   const other = useStore(state => state.other);
   const scene = useStore(state => state.scene);
-  const [choosing, setChoosing] = useState(false);
+  /** Whose list of names is open: with another game in its place, nobody's. */
+  const [chooser, setChooser] = useState<number | null>(null);
+  const choosing = chooser === game;
+  /** The arrows say what they bring, and only they: the lap that is heard would never stop talking. */
+  const [near, setNear] = useState(false);
   const [photo, setPhoto] = useState(0);
   useFrame(frame => setPhoto(frame.photo));
   const run = racingArena[game];
   const { model, liveUrl, sourceUrl, prompt, audio } = run;
   const asked = promptKeys.find(key => key === prompt) ?? archive.benchmarks.racing.currentPrompt;
-  const scenes = (run.scenes ?? []).map(({ n }) => n);
+  const scenes = scenesOf(run);
 
   /** Goes on by so many photos; the sound, if there is one, goes along. */
   function pass(photos: number) {
@@ -44,16 +49,17 @@ export function Race({ titleRef, columnRef }: PlaceProps) {
   return (
     <>
       <section ref={columnRef} className={`column race arrives ${other === null ? '' : 'is-pair'} ${choosing ? 'is-choosing' : ''}`}>
+        <WayUp />
         <h1 ref={titleRef} className="place-title" tabIndex={-1}>
           {model}
         </h1>
         <p className="race__track">{arenaTracks[game].name}</p>
         <p>{trackSize(i18n, game)}</p>
-        <div className="race__photo">
+        <div className="race__photo" onFocus={() => setNear(true)} onBlur={() => setNear(false)}>
           <button type="button" aria-label={scene === null ? t.race.previousPhoto : t.race.previousScene} onClick={() => pass(-1)}>
             <Icon name="back" />
           </button>
-          <p>{scene === null ? t.sliders.at(t.racing.zoneNames[Math.floor((photo * 4) / PHOTOS)], photo + 1, PHOTOS) : sceneName(lang, scene)}</p>
+          <p aria-live={near ? 'polite' : 'off'}>{scene === null ? t.sliders.at(t.racing.zoneNames[Math.floor((photo * 4) / PHOTOS)], photo + 1, PHOTOS) : sceneName(lang, scene)}</p>
           <button type="button" aria-label={scene === null ? t.race.nextPhoto : t.race.nextScene} onClick={() => pass(1)}>
             <Icon name="forward" />
           </button>
@@ -71,7 +77,7 @@ export function Race({ titleRef, columnRef }: PlaceProps) {
               {t.actions.asked}
             </a>
           )}
-          <Compare key={game} arena={racingArena} open={game} other={other} onOpen={setChoosing} />
+          <Compare key={game} arena={racingArena} open={game} other={other} onOpen={open => setChooser(open ? game : null)} />
         </div>
         <Scenes run={run} scene={scene} />
       </section>
@@ -86,6 +92,7 @@ const LAST_STRETCH = 0.95;
 function Listen({ game, photo }: { game: number; photo: number }) {
   const { t } = useI18n();
   const playing = useLapSound() !== null;
+  const failed = useLapFailed() === game;
   /** The first photo is taken a little before the line: there the sound starts at the line. */
   const from = fractionAt(arenaTracks[game].u, photo);
   const held = useRef(false);
@@ -115,7 +122,7 @@ function Listen({ game, photo }: { game: number; photo: number }) {
   };
   return (
     <button type="button" className="button" onClick={toggle}>
-      {playing ? t.race.pause : t.race.listen}
+      {playing ? t.race.pause : failed ? t.race.retry : t.race.listen}
     </button>
   );
 }

@@ -109,6 +109,7 @@ export function createRig(springs: Springs, reduced: () => boolean) {
       pose.drawer = drawer.x;
       raised.forEach((s, i) => {
         pose.rings[i].height += s.x;
+        pose.rings[i].raised = s.x;
       });
     },
     /** Seconds until the model starts to turn by itself: a studio that stopped drawing has to wake up for it. */

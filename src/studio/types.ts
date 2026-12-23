@@ -45,6 +45,8 @@ export interface Layout {
   free: Rect;
   /** Box of the text of the place. Where the text is on a paper, the paper goes there. */
   column: Rect;
+  /** Every line of ink that lies straight on the table: the model stays out of all of them. */
+  words: Rect[];
 }
 
 /** A piece of the model, under the pointer or under the focus of an HTML control that stands for it. */
@@ -74,8 +76,8 @@ export interface Frame {
   /** How much each place is there, from 0 to 1: what belongs to a place comes and goes with it. */
   there: Record<Place, number>;
   /** Racing rows: where the ledge starts, middle of its edge, its slope there in radians, the height of the photos on it
-   *  and how much the row stands: a small window lays the others down. */
-  rows: { x: number; y: number; turn: number; h: number; there: number }[];
+   *  and how much the row stands: a small window lays the others down. `photo`: the middle of its photo in front. */
+  rows: { x: number; y: number; turn: number; h: number; there: number; photo: { x: number; y: number } }[];
   /** The wedge in front: the one that a turn of the globe counts from. */
   wedge: number;
   /** Globe on screen. */
@@ -84,6 +86,10 @@ export interface Frame {
   rings: Rect;
   /** Grip of the crank. */
   crank: { x: number; y: number };
+  /** Box around the black base, the top end of the axis over the globe, and the front of the drawer. */
+  base: Rect;
+  axis: { x: number; y: number };
+  drawer: { x: number; y: number };
   /** Photo in front of the elected row, where the large print comes from. */
   front: Rect;
   /** The large print of the open game, and the one beside it while comparing. */
@@ -145,8 +151,10 @@ export interface EntryPose {
 
 export interface Studio {
   readonly live: boolean;
+  /** It can draw, with the pictures that came. */
+  readonly ready: boolean;
   update(view: View, layout: Layout): void;
-  /** Resolves when the studio can draw its first full frame. */
+  /** Resolves when the studio can draw its first full frame, with every picture it needs. */
   load(): Promise<void>;
   /** Pose of the entry, or null when the studio is on its own. */
   enter(pose: EntryPose | null): void;

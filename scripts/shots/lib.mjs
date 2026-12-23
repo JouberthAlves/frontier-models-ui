@@ -7,7 +7,6 @@
 // It resumes: a master already in the folder is not taken again. Exit code 3: time is over, run it again.
 // scripts/shots/publish.mjs turns the masters into the files of the site.
 
-/* global window, document, innerWidth */
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
@@ -48,8 +47,9 @@ export async function serve(folder) {
     res.writeHead(200, { 'content-type': MIME[extname(path).toLowerCase()] ?? 'application/octet-stream' });
     res.end(readFileSync(path));
   });
-  await new Promise(done => server.listen(0, '127.0.0.1', done));
-  return { url: `http://127.0.0.1:${server.address().port}`, close: () => server.close() };
+  await new Promise(done => server.listen(0, '127.0.0.1', () => done(null)));
+  const { port } = /** @type {import('node:net').AddressInfo} */ (server.address());
+  return { url: `http://127.0.0.1:${port}`, close: () => server.close() };
 }
 
 // Runs in the page before the game. The game gets its frames from here: freely while it loads and, after
@@ -83,6 +83,7 @@ function clock() {
 /**
  * game = {
  *   id, path: address after the host, canvas: selector,
+ *   folder: optional, what to serve instead of --src,
  *   ready: page function, true when the game can be placed,
  *   prepare: page function, once after loading,
  *   init: optional page function, runs before the game's own code,
@@ -118,7 +119,7 @@ export async function run(game) {
   const todo = jobs.filter(job => !existsSync(job.file));
   if (!todo.length) return console.log(`${game.id}: nothing to take`);
 
-  const server = await serve(args.src);
+  const server = await serve(game.folder ?? args.src);
   const browser = await chromium.launch({
     args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio', '--autoplay-policy=no-user-gesture-required']
   });
