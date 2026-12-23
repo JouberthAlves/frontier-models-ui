@@ -1,0 +1,18 @@
+/** Texts of an open Orbitarium (#/orbitarium/<id>). */
+export const pt = {
+  line: (body: string) => `${body}, no Orbitarium dele.`,
+  pair: (body: string) => `${body}, metade de cada um.`,
+  drag: 'Arraste para girar.',
+  reset: 'Voltar à posição inicial',
+  bodies: 'Astro no globo',
+  bodyNames: { earth: 'Terra', moon: 'Lua', mars: 'Marte', jupiter: 'Júpiter', saturn: 'Saturno' }
+};
+
+export const en: typeof pt = {
+  line: body => `${body}, in its Orbitarium.`,
+  pair: body => `${body}, half by each.`,
+  drag: 'Drag to turn it.',
+  reset: 'Back to where it was',
+  bodies: 'Body on the globe',
+  bodyNames: { earth: 'Earth', moon: 'Moon', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturn' }
+};

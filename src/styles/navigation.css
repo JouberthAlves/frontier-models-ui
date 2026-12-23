@@ -1,0 +1,44 @@
+/* The rows of the inner places: ink on the table. The language stands on the same line, at the other end. */
+:root {
+  /* Middle of the row at the top, and how much the row at the foot takes: only an upright window has one. */
+  --line: calc(max(2.3 * var(--u), 24px) + env(safe-area-inset-top));
+  --strip: 0px;
+}
+.rows { position: absolute; left: calc(var(--left) + 0.34 * var(--u)); top: calc(var(--line) - 22px); display: flex; align-items: baseline; gap: max(1.7 * var(--u), 10px); transition: opacity 0.25s 0.1s, visibility 0s; }
+/* Gone from the opening, but not in one blow. */
+.rows.is-home { opacity: 0; visibility: hidden; transition: opacity 0.15s, visibility 0s 0.15s; }
+.rows a { display: inline-flex; align-items: center; height: 44px; line-height: 1; white-space: nowrap; text-decoration: none; }
+.rows__name { font-size: max(1.7 * var(--u), 19px); font-weight: 735; font-stretch: 74.5%; letter-spacing: -0.0125em; word-spacing: 0.06em; border-radius: 6px; }
+.rows__back { display: none !important; }
+
+.rows__menu { margin: 0; }
+.rows__menu ul { display: flex; }
+.rows__menu a { padding: 0 max(0.82 * var(--u), 9px); font-size: max(1.5 * var(--u), 17px); letter-spacing: 0; }
+.rows__menu .menu__tag { height: max(2.45 * var(--u), 30px); margin-top: calc(22px - max(1.225 * var(--u), 15px)); border-radius: 8px; transition: transform 0.35s var(--glide), width 0.35s var(--glide); }
+
+/* The opening again, from another place: its words come when the model has left the room they need. */
+.was-inside .ui .home :is(.title, .home__line, .menu, .home__helper) { animation: appear 0.4s 0.45s both; }
+.was-inside .ui .crank .tag { animation-delay: 0.9s; }
+/* From the old runs the model crosses the whole page, right over where the words go. */
+@media (min-aspect-ratio: 1/1) and (prefers-reduced-motion: no-preference) {
+  .ui[data-from='archive']:not(.is-waiting) .arrives, .was-inside .ui[data-from='archive'] .home :is(.title, .home__line, .menu, .home__helper) { animation-delay: 0.8s; }
+}
+
+@media (max-aspect-ratio: 1/1) {
+  :root { --strip: calc(max(1.4svh, 10px) + max(5svh, 48px) + env(safe-area-inset-bottom)); }
+  .rows { position: static; display: block; transition: none; }
+  .rows.is-home { transition: none; }
+  .rows__name { display: none !important; }
+  .rows__back { position: absolute; left: calc(var(--left) - 8px); top: calc(var(--line) - 22px); display: inline-flex !important; gap: 4px; padding: 0 12px 0 4px; border-radius: 6px; font-size: clamp(17px, 2.6vw, 24px); font-weight: 685; font-stretch: 74.5%; }
+  /* The menu of the opening, to the px. */
+  .rows__menu { position: absolute; left: calc(var(--left) - 12px); right: calc(var(--left) - 12px); bottom: calc(max(1.4svh, 10px) + env(safe-area-inset-bottom)); }
+  .rows__menu a { height: max(5svh, 48px); padding: 0 12px; font-size: clamp(17px, 4.5vw, 32px); letter-spacing: -0.003em; }
+  .rows__menu .menu__tag { height: max(5svh, 48px); margin-top: 0; border-radius: 10px; }
+  .rows:not(.is-home) .menu__tag { animation: appear 0.15s both; }
+  /* Coming back to the opening its menu is already there: it must not fade in on top of itself. */
+  .was-inside .ui .home .menu { animation: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rows, .rows.is-home, .rows__menu .menu__tag { transition: none; }
+  .was-inside .ui .home :is(.title, .home__line, .menu, .home__helper) { animation-duration: 0.2s; animation-delay: 0s; }
+}

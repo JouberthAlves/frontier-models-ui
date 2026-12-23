@@ -1,5 +1,5 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, InstancedBufferGeometry, LatheGeometry, SphereGeometry, Vector2, Vector3 } from 'three';
-import { AXIS, BASE, baseRadius, COLUMN, CRANK, DRAWER, FLOOR, PHOTOS, RIB, ringInner, RING, WEDGE, WEDGES } from './measures';
+import { AXIS, BASE, baseRadius, COLUMN, CRANK, CUP, DRAWER, FLOOR, PHOTOS, RIB, ringInner, RING } from './measures';
 
 type Corner = [r: number, y: number, round?: number];
 
@@ -78,16 +78,15 @@ function geometryOf(positions: number[], normals: number[], index: number[], uvs
 
 export const globeGeometry = () => new SphereGeometry(1, 192, 96);
 
-/** Black strips over the six cuts of the globe: a low arch that follows a meridian, from pole to pole. */
-export function ribsGeometry(): BufferGeometry {
+/** Black strips over cuts of the globe: low arches that follow meridians, from pole to pole. */
+export function ribsGeometry(longitudes: number[]): BufferGeometry {
   const [positions, normals, index]: number[][] = [[], [], []];
   const along = 72;
   const across = 8;
   const at = new Vector3();
   const out = new Vector3();
   const side = new Vector3();
-  for (let w = 0; w < WEDGES; w++) {
-    const lon = w * WEDGE;
+  for (const lon of longitudes) {
     side.set(Math.cos(lon), 0, -Math.sin(lon));
     const first = positions.length / 3;
     for (let i = 0; i <= along; i++) {
@@ -149,6 +148,19 @@ export const columnGeometry = () =>
     [[COLUMN.bottomRadius + 0.012, BASE.top - 0.01], [COLUMN.bottomRadius, BASE.top + 0.016, 0.014], [COLUMN.topRadius, COLUMN.top, 0.016], [0.03, COLUMN.top], [0.026, COLUMN.top - 0.008], [0, COLUMN.top - 0.008]],
     48
   );
+
+/** The stand of a ball: a stem that opens into a shallow dish, with a rim where the globe rests. */
+export const cupGeometry = () => {
+  const { radius, y, rim } = CUP;
+  return turned(
+    [
+      [0.074, COLUMN.top - 0.06], [0.06, y - 0.3, 0.05], [0.12, y - 0.2, 0.06], [radius - 0.03, y - 0.05, 0.05], [radius + rim, y - 0.03, 0.014],
+      [radius + rim, y + 0.012, 0.014], [radius - 0.01, y, 0.012], [radius - 0.08, y - 0.075, 0.04], [0, y - 0.185]
+    ],
+    128,
+    6
+  );
+};
 
 export const clampGeometry = () => turned([[0.02, -0.09], [0.06, -0.09, 0.012], [0.064, 0.09, 0.012], [0.02, 0.09]], 40);
 export const knobGeometry = () => turned([[0.03, 0], [0.034, 0.05, 0.006], [0, 0.05]], 24);

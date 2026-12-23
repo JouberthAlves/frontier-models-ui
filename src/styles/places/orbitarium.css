@@ -1,0 +1,32 @@
+/* The globe with its authors: #/orbitarium. */
+.orbitarium__title { font-size: max(1.49 * var(--u), 16px); font-weight: 420; line-height: 1.25; letter-spacing: 0.012em; }
+.orbitarium .names { margin: calc(1.5 * var(--u)) 0 0 calc(-1.05 * var(--u)); }
+.orbitarium .actions { margin-top: calc(1.9 * var(--u)); }
+/* On a large screen they grow with the letters around them. */
+:is(.orbitarium, .author) .button { min-height: max(3.1 * var(--u), 46px); padding: 0 max(1.2 * var(--u), 18px); font-size: max(1.14 * var(--u), 17px); }
+
+/* Words to choose from, in the letters of the menu of the opening. */
+.names { position: relative; --row: max(4.11 * var(--u), 44px); }
+.names li { list-style: none; }
+.names li[aria-hidden] { position: absolute; left: 0; top: 0; }
+.names [data-item] { position: relative; display: flex; align-items: center; justify-content: center; width: max-content; min-width: 44px; height: var(--row); padding: 0 calc(1.32 * var(--u)) 0 calc(1.05 * var(--u)); border-radius: 10px; font-size: max(2.82 * var(--u), 22px); font-weight: 685; font-stretch: 73%; line-height: 1; letter-spacing: -0.003em; white-space: nowrap; }
+.names [data-item]:active { translate: 0 1px; }
+.names__tag { position: absolute; left: 0; top: 0; height: var(--row); border-radius: 10px; background: var(--cream); transition: transform 0.22s var(--glide), width 0.22s var(--glide); }
+.names__tag.is-gone { opacity: 0; }
+
+/* A low window: two columns of names. */
+@media (max-height: 559.98px) and (min-aspect-ratio: 1/1) {
+  .orbitarium { width: max(31 * var(--u), 45vw); }
+  .orbitarium .names { display: grid; grid-template-columns: repeat(2, max-content); margin: 8px 0 0 -10px; }
+  .orbitarium .names [data-item] { padding: 0 10px; font-size: max(2.3 * var(--u), 18px); }
+  .orbitarium .actions { margin-top: 12px; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .orbitarium__title { font-size: clamp(16px, 2.6vw, 24px); }
+  .orbitarium .names { display: grid; grid-template: repeat(3, auto) / repeat(2, max-content); grid-auto-flow: column; justify-content: space-between; align-self: stretch; margin: max(0.9svh, 6px) -10px 0; --row: max(5svh, 44px); }
+  .orbitarium .names [data-item] { padding: 0 10px; font-size: clamp(18px, 5vw, 36px); }
+  .orbitarium .actions { margin-top: max(1.2svh, 8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .names__tag { transition: none; }
+}

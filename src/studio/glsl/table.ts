@@ -1,5 +1,6 @@
 import { BASE, FLOOR } from '../measures';
 import { f, LIGHT, SEEN } from './light';
+import { RINGS_ON_TABLE } from './rings';
 
 /** Paper coordinates of the sweep: x, and the way back along the floor and up the curve. */
 export const TABLE_VERTEX = /* glsl */ `
@@ -14,8 +15,14 @@ void main() {
 `;
 
 export const TABLE = /* glsl */ `
+#define OFF_MODEL
 ${LIGHT}
 ${SEEN}
+#ifdef FULL
+${RINGS_ON_TABLE}
+uniform float uText;      // 1: the text of an inner place lies over the stain, small letters too
+uniform float uHover;     // 1: the rings hang over the table and hide the room from it. 0: they lie on it
+#endif
 varying vec2 vPaper;
 uniform vec3 uTint;       // the orange, as it answers to the lamp
 uniform vec2 uCanopy;     // middle of the part of the table that the model hides from the room
@@ -55,13 +62,23 @@ void main() {
   float foot = max(away - ${f(BASE.bottomRadius - 0.014)}, 0.);
   float canopy = (1. - smoothstep(.7, 3.1, length(vAt.xz - uCanopy))) * .46;
   float contact = .5 * (1. - foot / sqrt(foot * foot + ${f((BASE.top - FLOOR) ** 2)})) + .4 * exp(-foot * 34.);
+#ifdef FULL
+  // Rings that stand apart let the room in between them, and there are words on the table under them.
+  canopy *= mix(.55, 1., uHover) * (1. - uApart);
+#endif
   float room = 1. - uModel * (1. - (1. - canopy) * (1. - contact));
+#ifdef FULL
+  room *= platesLight(vAt, ray).y * ringsContact(vAt) * (1. + .05 * uApart);
+#endif
 
   float tone = 1. + ((felt.z - .5) * .07 + (fibre.z - .5) * .06) * grain + (cloud.w - .5) * .07;
   // Far light bounced on more orange before it arrived.
   vec3 aged = mix(vec3(1.), vec3(1., .96, .66), smoothstep(3., 11., vPaper.y));
   // The stain lies beside the text. Carried over it by the lamp it has to leave the ink readable.
   float deep = mix(.88, .97, smoothstep(0., .7, abs(uStain.x)));
+#ifdef FULL
+  deep = max(deep, .97 * uText);
+#endif
   vec3 colour = uTint * uSun * aged * (facing * ray.power * light * uDay) + uTableRoom * room * mix(1., mix(deep, 1., stain), uDay);
   gl_FragColor = vec4(develop(colour * tone), 1.);
 }

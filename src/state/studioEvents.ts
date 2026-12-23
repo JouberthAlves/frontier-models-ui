@@ -1,6 +1,7 @@
+import { olderRuns, promptKeys } from '../data/archive';
 import type { StudioEvent } from '../studio/types';
 import { seekLap } from './lapSound';
-import { electGame, go, openAuthor, openGame, setAuthor, setZone } from './store';
+import { electGame, go, openAuthor, openGame, openPrompt, pickOlder, setAuthor, setScene } from './store';
 
 /** What the hand did on the model becomes a choice of the store. `drag`, `hover` and `live` are for the page. */
 export function onStudioEvent(event: StudioEvent) {
@@ -15,8 +16,12 @@ export function onStudioEvent(event: StudioEvent) {
       return electGame(event.game);
     case 'author':
       return setAuthor(event.author);
-    case 'zone':
-      return setZone(event.zone);
+    case 'prompt':
+      return openPrompt(promptKeys[event.prompt]);
+    case 'older':
+      return pickOlder(event.older === null ? null : olderRuns[event.older].key);
+    case 'scene':
+      return setScene(event.scene);
     case 'seek':
       return seekLap(event.fraction);
   }

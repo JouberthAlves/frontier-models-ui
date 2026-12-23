@@ -1,3 +1,11 @@
+// The texts of the site in Portuguese: here what every place shares, and each place in its own file, in both languages.
+import * as archive from './archive';
+import * as author from './author';
+import * as orbitarium from './orbitarium';
+import * as prompts from './prompts';
+import * as race from './race';
+import * as racing from './racing';
+
 const NUMBERS = ['Zero', 'Um', 'Dois', 'Três', 'Quatro', 'Cinco', 'Seis', 'Sete', 'Oito', 'Nove', 'Dez', 'Onze', 'Doze'];
 const inWords = (n: number) => NUMBERS[n] ?? String(n);
 const inDegrees = (angle: number) => `${angle} ${Math.abs(angle) === 1 ? 'grau' : 'graus'}`;
@@ -10,7 +18,6 @@ export const pt = {
   },
   places: { home: 'Frontier Models', racing: 'Corrida', orbitarium: 'Orbitarium', prompts: 'Pedidos', archive: 'Arquivo' },
   sections: 'Partes do site',
-  controls: 'Comandos do projeto',
   language: 'Idioma',
   back: 'Voltar para',
   newTab: '(abre em nova aba)',
@@ -42,68 +49,23 @@ export const pt = {
     crankLabel: 'Gire a manivela',
     light: 'Arraste a mesa para mover a luz'
   },
-  racing: {
-    line: (games: number) => `${games} jogos no mesmo trecho da volta.`,
-    size: (length: string, climb: number) => `${length}, ${climb}\u00a0m\u00a0de\u00a0subida`,
-    invented: 'Cada um inventou a sua pista',
-    tracks: (games: number, track: string, model: string) => `Os traçados dos ${games} jogos, na mesma escala. Em destaque: ${track}, de ${model}.`,
-    zones: 'Trecho da volta',
-    zoneNames: ['Orla', 'Falésia', 'Vila', 'Bosque'],
-    previous: 'Jogo anterior',
-    following: 'Próximo jogo',
-    next: 'Lugar do próximo jogo'
-  },
-  race: {
-    pair: 'No mesmo trecho da volta.',
-    play: 'Jogar',
-    listen: 'Ouvir a volta',
-    pause: 'Pausar o som',
-    scenes: 'Cenas',
-    lap: 'Ver a volta',
-    scene: 'Cena',
-    previous: 'Cena anterior',
-    following: 'Próxima cena',
-    day: 'Fim da tarde',
-    night: 'Noite e cockpit',
-    noNight: (version: string) => `O pedido ${version} não tinha noite nem cockpit.`
-  },
-  orbitarium: {
-    line: (authors: number) => `${authors} autores. Gire o globo para trocar.`,
-    authors: 'Autores do globo',
-    next: 'Próximo modelo'
-  },
-  author: {
-    line: (body: string) => `${body}, no Orbitarium dele.`,
-    pair: (body: string) => `${body}: metade esquerda e metade direita.`,
-    drag: 'Arraste para girar.',
-    dragPair: 'Arraste para girar as duas.',
-    bodies: 'Astro no globo',
-    bodyNames: { earth: 'Terra', moon: 'Lua', mars: 'Marte', jupiter: 'Júpiter', saturn: 'Saturno' }
-  },
+  racing: racing.pt,
+  race: race.pt,
+  orbitarium: orbitarium.pt,
+  author: author.pt,
   actions: {
     open: 'Abrir',
     code: 'Código',
     record: 'Registro',
     asked: 'O que foi pedido',
     compare: 'Comparar com…',
+    compareWith: 'Comparar com',
+    compareOther: 'Comparar com outro…',
+    closeList: 'Fechar a lista',
     stop: 'Parar de comparar'
   },
-  prompts: {
-    line: 'O texto que os modelos recebem.',
-    choose: 'Pedido no papel',
-    original: 'No original:',
-    received: (names: string, several: boolean, version: string) => `${names} ${several ? 'receberam' : 'recebeu'} o ${version}.`,
-    generation: (projects: number) => `Os ${projects} Orbitariums de hoje são da geração do V2. O arquivo não confirma o pedido exato de cada um.`,
-    whole: 'Ler o pedido inteiro',
-    others: 'Outras versões',
-    lines: (count: string) => `${count} linhas`,
-    waiting: 'aprovado, ainda sem execução'
-  },
-  archive: {
-    line: 'Os projetos de hoje, os antigos e o lugar dos próximos.',
-    older: 'Antigos',
-    picked: (name: string, section: string) => `${name}, ${section}, execução antiga.`
-  }
+  prompts: prompts.pt,
+  archive: archive.pt
 };
 
 export type Dict = typeof pt;

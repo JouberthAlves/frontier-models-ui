@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Sync script: reads the Frontier Models archive READ-ONLY (git show / git ls-tree at a pinned
-// commit) and writes everything the dome shows about the runs:
+// commit) and writes everything the site shows about the runs:
 //   src/data/archive.json                     runs, prompts, links
 //   src/data/tracks.json                      the real circuits, in one format (scripts/lib/track.mjs)
 //   public/scenes/<runId>/s<N>-{640,1600}.webp  fixed scenes S1–S15
@@ -9,9 +9,11 @@
 //     Runs with a file in scripts/shots/ keep theirs: prints taken from the game itself, far larger than
 //     the photos in the archive. Pass --archive-laps to replace them anyway.
 //   public/audio/<runId>.mp3                  sound of one lap (needs ffmpeg)
-//   public/thumbs/<runId>.webp                S1 of the runs outside the current arena
+//   public/thumbs/<runId>.webp                S1 of the racing runs outside the current arena
+//     The solar systems outside it have no such photo in the archive: a square picture put there by hand is
+//     kept, and recorded as the thumb of its run.
 //
-// Usage: npm run sync -- --fork ../Frontiers-Models --commit fb069d3 [--only laps,audio,scenes,thumbs]
+// Usage: npm run sync -- --fork ../Frontiers-Models --commit <sha> [--only laps,audio,scenes,thumbs]
 // Nothing is ever written inside the archive clone.
 
 import { execFileSync } from 'node:child_process';
@@ -26,7 +28,7 @@ import { photoStops, readTrack } from './lib/track.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const TRACKS_FILE = join(ROOT, 'src', 'data', 'tracks.json');
 const DEFAULT_FORK = '../Frontiers-Models';
-const DEFAULT_COMMIT = 'fb069d336b6e2867b82f63c437d40250ba75adf2';
+const DEFAULT_COMMIT = '81dac16372096c3426a7daf00f9d63d2cff25d0d';
 // Links point at the archive itself: the fork can lag behind and would leave broken "Code" links.
 const REPO = 'bielxdh3/Frontiers-Models';
 const MAX_BUFFER = 256 * 1024 * 1024;
@@ -114,6 +116,7 @@ function readPrompts(benchmark, json) {
 function racingCategory(json, id) {
   if ((json.current_arena ?? []).includes(id)) return 'current';
   if ((json.legacy_runs ?? []).includes(id)) return 'legacy';
+  if ((json.open_weight_leader_runs ?? []).includes(id)) return 'open-weight';
   if ((json.non_frontier_runs ?? []).includes(id)) return 'non-frontier';
   if ((json.superseded_runs ?? []).includes(id)) return 'outdated';
   throw new Error(`racing run "${id}" has no category`);
@@ -356,15 +359,24 @@ function buildAudio(runs) {
   rmSync(tmp, { recursive: true, force: true });
 }
 
-async function buildThumbs(runs) {
-  const out = join(ROOT, 'public', 'thumbs');
-  rmSync(out, { recursive: true, force: true });
+const THUMBS = join(ROOT, 'public', 'thumbs');
+
+/** A picture made by hand, on disk, is the thumb of a run that has no photo of its own in the archive. */
+function keepThumbs(runs) {
+  for (const run of runs) run.thumb = existsSync(join(THUMBS, `${run.id}.webp`));
+}
+
+async function buildThumbs(runs, byHand) {
+  const out = THUMBS;
   mkdirSync(out, { recursive: true });
+  for (const entry of readdirSync(out)) {
+    if (!byHand.some(run => run.thumb && entry === `${run.id}.webp`)) rmSync(join(out, entry), { recursive: true, force: true });
+  }
   for (const run of runs) {
     const base = `${verification(run)}`;
     const file = pickScene(lsTree(base), 1);
     run.thumb = Boolean(file);
-    if (file) await sharp(await hideOverlay(run.id, show(file, true))).resize(320, 180, { fit: 'cover' }).webp({ quality: 70 }).toFile(join(out, `${run.id}.webp`));
+    if (file) await sharp(await hideOverlay(run.id, show(file, true))).resize(960, 540, { fit: 'cover' }).webp({ quality: 76 }).toFile(join(out, `${run.id}.webp`));
   }
   console.log(`thumbs ${runs.filter(r => r.thumb).length} of ${runs.length}`);
 }
@@ -425,7 +437,9 @@ async function main() {
   if (wants('audio')) buildAudio(racingCurrent);
   else racingCurrent.forEach(keep('audio'));
   const others = racingRuns.filter(run => run.category !== 'current');
-  if (wants('thumbs')) await buildThumbs(others);
+  const orbitOthers = orbitRuns.filter(run => run.category !== 'current');
+  keepThumbs(orbitOthers);
+  if (wants('thumbs')) await buildThumbs(others, orbitOthers);
   else others.forEach(keep('thumb'));
 
   const archive = {
@@ -439,7 +453,7 @@ async function main() {
       },
       orbitarium: {
         folder: BENCHMARKS.orbitarium.folder,
-        currentPrompt: 'frontier-v2',
+        currentPrompt: promptKey(Object.values(orbitJson.prompts).find(prompt => prompt.status === 'current')?.path),
         prompts: readPrompts('orbitarium', orbitJson)
       }
     },

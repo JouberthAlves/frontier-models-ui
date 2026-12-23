@@ -1,8 +1,8 @@
 {
   "repo": "bielxdh3/Frontiers-Models",
   "commit": {
-    "sha": "fb069d336b6e2867b82f63c437d40250ba75adf2",
-    "short": "fb069d3"
+    "sha": "81dac16372096c3426a7daf00f9d63d2cff25d0d",
+    "short": "81dac16"
   },
   "benchmarks": {
     "racing": {
@@ -74,7 +74,7 @@
     },
     "orbitarium": {
       "folder": "benchmarks/solar-system",
-      "currentPrompt": "frontier-v2",
+      "currentPrompt": "orbitarium-v3",
       "prompts": [
         {
           "key": "sun-original",
@@ -93,7 +93,7 @@
         {
           "key": "orbitarium-v3",
           "path": "prompts/orbitarium-v3/orbitarium-v3.md",
-          "status": "approved-for-upcoming-runs",
+          "status": "current",
           "bytes": 47821,
           "lines": 549,
           "attachment": "EXECUTION-ADDENDUM.md"
@@ -110,7 +110,7 @@
       "category": "legacy",
       "order": null,
       "liveUrl": null,
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/gpt-6.1-sol/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gpt-6.1-sol/source",
       "recordUrl": null,
       "prompt": "racing-v2.6",
       "thumb": false
@@ -123,7 +123,7 @@
       "category": "legacy",
       "order": null,
       "liveUrl": null,
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/gemini-3.8-flash/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gemini-3.8-flash/source",
       "recordUrl": null,
       "prompt": "racing-v2.6",
       "thumb": false
@@ -136,7 +136,7 @@
       "category": "legacy",
       "order": null,
       "liveUrl": null,
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/gpt-6-astra/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gpt-6-astra/source",
       "recordUrl": null,
       "prompt": "racing-v2.6",
       "thumb": false
@@ -149,7 +149,7 @@
       "category": "non-frontier",
       "order": null,
       "liveUrl": null,
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/gemini-3.8-v3.4/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gemini-3.8-v3.4/source",
       "recordUrl": null,
       "prompt": "racing-v3.4",
       "thumb": true
@@ -162,7 +162,7 @@
       "category": "outdated",
       "order": null,
       "liveUrl": "https://racing-gpt-6.1-sol.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/gpt-6.1-sol-v3.4/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gpt-6.1-sol-v3.4/source",
       "recordUrl": null,
       "prompt": "racing-v3.4",
       "thumb": true
@@ -175,7 +175,7 @@
       "category": "outdated",
       "order": null,
       "liveUrl": "https://racing-gpt-6-astra.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/gpt-6-astra-v3.4/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gpt-6-astra-v3.4/source",
       "recordUrl": null,
       "prompt": "racing-v3.4",
       "thumb": true
@@ -188,7 +188,7 @@
       "category": "outdated",
       "order": null,
       "liveUrl": "https://racing-gpt-6.2-astra.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/gpt-astra-6.2-v3.4.1/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gpt-astra-6.2-v3.4.1/source",
       "recordUrl": null,
       "prompt": "racing-v3.4.1",
       "thumb": true
@@ -198,75 +198,13 @@
       "benchmark": "racing",
       "id": "opus-5.5-v3.4",
       "model": "Opus 5.5",
-      "category": "current",
-      "order": 0,
+      "category": "outdated",
+      "order": null,
       "liveUrl": "https://racing-opus-5.5.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/opus-5.5-v3.4/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/opus-5.5-v3.4/source",
       "recordUrl": null,
       "prompt": "racing-v3.4",
-      "scenes": [
-        {
-          "n": 1,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 2,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 3,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 4,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 5,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 6,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 7,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 8,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 9,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 10,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 11,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 12,
-          "w": 1600,
-          "h": 900
-        }
-      ],
-      "audio": true
+      "thumb": true
     },
     {
       "key": "racing:gemini-4-argon-v3.4",
@@ -276,7 +214,7 @@
       "category": "outdated",
       "order": null,
       "liveUrl": "https://racing-gemini-4-argon.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/gemini-4-argon-v3.4/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gemini-4-argon-v3.4/source",
       "recordUrl": null,
       "prompt": "racing-v3.4",
       "thumb": true
@@ -289,7 +227,7 @@
       "category": "non-frontier",
       "order": null,
       "liveUrl": "https://racing-sonnet-5.5.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/sonnet-5.5-v3.4/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/sonnet-5.5-v3.4/source",
       "recordUrl": null,
       "prompt": "racing-v3.4",
       "thumb": true
@@ -302,7 +240,7 @@
       "category": "outdated",
       "order": null,
       "liveUrl": "https://racing-fable-5.2.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/fable-5.2-v3.4.1/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/fable-5.2-v3.4.1/source",
       "recordUrl": null,
       "prompt": "racing-v3.4.1",
       "thumb": true
@@ -313,9 +251,9 @@
       "id": "fable-5.2-v4",
       "model": "Fable 5.2",
       "category": "current",
-      "order": 1,
+      "order": 2,
       "liveUrl": "https://racing-fable-5.2-v4.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/fable-5.2-v4/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/fable-5.2-v4/source",
       "recordUrl": null,
       "prompt": "racing-v4",
       "scenes": [
@@ -405,7 +343,7 @@
       "category": "outdated",
       "order": null,
       "liveUrl": "https://racing-gemini-4-hydrogen.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/gemini-4-hydrogen-v3.4/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gemini-4-hydrogen-v3.4/source",
       "recordUrl": null,
       "prompt": "racing-v3.4",
       "thumb": true
@@ -416,9 +354,9 @@
       "id": "gpt-6.2-sol-v3.5",
       "model": "GPT-6.2 Sol",
       "category": "current",
-      "order": 2,
+      "order": 3,
       "liveUrl": "https://racing-gpt-6.2-sol.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/gpt-6.2-sol-v3.5/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gpt-6.2-sol-v3.5/source",
       "recordUrl": null,
       "prompt": "racing-v3.5",
       "scenes": [
@@ -506,9 +444,9 @@
       "id": "gemini-4-neon-v3.5",
       "model": "Gemini 4 Neon",
       "category": "current",
-      "order": 3,
+      "order": 4,
       "liveUrl": "https://racing-gemini-4-neon.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/gemini-4-neon-v3.5/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gemini-4-neon-v3.5/source",
       "recordUrl": null,
       "prompt": "racing-v3.5",
       "scenes": [
@@ -595,90 +533,13 @@
       "benchmark": "racing",
       "id": "kimi-k3.1-pro-v4",
       "model": "Kimi K3.1 Pro",
-      "category": "current",
-      "order": 4,
+      "category": "open-weight",
+      "order": null,
       "liveUrl": "https://racing-kimi-k3.1-pro.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/kimi-k3.1-pro-v4/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/kimi-k3.1-pro-v4/source",
       "recordUrl": null,
       "prompt": "racing-v4",
-      "scenes": [
-        {
-          "n": 1,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 2,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 3,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 4,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 5,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 6,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 7,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 8,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 9,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 10,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 11,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 12,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 13,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 14,
-          "w": 1600,
-          "h": 900
-        },
-        {
-          "n": 15,
-          "w": 1600,
-          "h": 900
-        }
-      ],
-      "audio": true
+      "thumb": true
     },
     {
       "key": "racing:gpt-6.3-astra-persistent-v4",
@@ -688,7 +549,7 @@
       "category": "current",
       "order": 5,
       "liveUrl": "https://racing-gpt-6.3-astra-persistent.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/gpt-6.3-astra-persistent-v4/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gpt-6.3-astra-persistent-v4/source",
       "recordUrl": null,
       "prompt": "racing-v4",
       "scenes": [
@@ -778,7 +639,187 @@
       "category": "current",
       "order": 6,
       "liveUrl": "https://racing-gpt-6.3-astra-max.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/racing/runs/gpt-6.3-astra-max-v4/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/gpt-6.3-astra-max-v4/source",
+      "recordUrl": null,
+      "prompt": "racing-v4",
+      "scenes": [
+        {
+          "n": 1,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 2,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 3,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 4,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 5,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 6,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 7,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 8,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 9,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 10,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 11,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 12,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 13,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 14,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 15,
+          "w": 1600,
+          "h": 900
+        }
+      ],
+      "audio": true
+    },
+    {
+      "key": "racing:opus-5.6-v4",
+      "benchmark": "racing",
+      "id": "opus-5.6-v4",
+      "model": "Opus 5.6",
+      "category": "current",
+      "order": 0,
+      "liveUrl": "https://racing-opus-5.6.biel.dev.br/",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/opus-5.6-v4/source",
+      "recordUrl": null,
+      "prompt": "racing-v4",
+      "scenes": [
+        {
+          "n": 1,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 2,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 3,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 4,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 5,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 6,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 7,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 8,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 9,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 10,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 11,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 12,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 13,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 14,
+          "w": 1600,
+          "h": 900
+        },
+        {
+          "n": 15,
+          "w": 1600,
+          "h": 900
+        }
+      ],
+      "audio": true
+    },
+    {
+      "key": "racing:sonnet-5.6-v4",
+      "benchmark": "racing",
+      "id": "sonnet-5.6-v4",
+      "model": "Sonnet 5.6",
+      "category": "current",
+      "order": 1,
+      "liveUrl": "https://racing-sonnet-5.6.biel.dev.br/",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/racing/runs/sonnet-5.6-v4/source",
       "recordUrl": null,
       "prompt": "racing-v4",
       "scenes": [
@@ -868,9 +909,10 @@
       "category": "historical",
       "order": null,
       "liveUrl": null,
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/solar-system/runs/gpt-5.6-sun-max/original",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/gpt-5.6-sun-max/original",
       "recordUrl": null,
-      "prompt": "sun-original"
+      "prompt": "sun-original",
+      "thumb": false
     },
     {
       "key": "orbitarium:gpt-5.6-sun-max-frontier-v2",
@@ -880,9 +922,10 @@
       "category": "outdated",
       "order": null,
       "liveUrl": "https://orbitarium-gpt-5.6-sol-v2.biel.dev.br",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/solar-system/runs/gpt-5.6-sun-max/rebuild",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/gpt-5.6-sun-max/rebuild",
       "recordUrl": null,
-      "prompt": "frontier-v2"
+      "prompt": "frontier-v2",
+      "thumb": true
     },
     {
       "key": "orbitarium:gpt-6-astra-max-frontier-v2",
@@ -892,21 +935,23 @@
       "category": "outdated",
       "order": null,
       "liveUrl": "https://orbitarium-gpt-6-astra.biel.dev.br",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/solar-system/runs/gpt-6-astra-max/frontier-v2",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/gpt-6-astra-max/frontier-v2",
       "recordUrl": null,
-      "prompt": "frontier-v2"
+      "prompt": "frontier-v2",
+      "thumb": true
     },
     {
       "key": "orbitarium:gpt-6.1-sol-source",
       "benchmark": "orbitarium",
       "id": "gpt-6.1-sol-source",
       "model": "GPT-6.1 Sol",
-      "category": "current",
-      "order": 0,
+      "category": "outdated",
+      "order": null,
       "liveUrl": "https://orbitarium-gpt-6.1-sol.biel.dev.br",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/solar-system/runs/gpt-6.1-sol/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/gpt-6.1-sol/source",
       "recordUrl": null,
-      "prompt": null
+      "prompt": null,
+      "thumb": true
     },
     {
       "key": "orbitarium:grok-4.6-frontier-v2",
@@ -916,21 +961,23 @@
       "category": "outdated",
       "order": null,
       "liveUrl": "https://grok-4-6-solar-system.vercel.app",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/solar-system/runs/grok-4.6/frontier-v2",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/grok-4.6/frontier-v2",
       "recordUrl": null,
-      "prompt": "frontier-v2"
+      "prompt": "frontier-v2",
+      "thumb": false
     },
     {
       "key": "orbitarium:grok-4.7-solar-source",
       "benchmark": "orbitarium",
       "id": "grok-4.7-solar-source",
       "model": "Grok 4.7",
-      "category": "current",
-      "order": 1,
+      "category": "non-frontier",
+      "order": null,
       "liveUrl": "https://orbitarium-grok-4.7.biel.dev.br",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/solar-system/runs/grok-4.7/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/grok-4.7/source",
       "recordUrl": null,
-      "prompt": null
+      "prompt": null,
+      "thumb": true
     },
     {
       "key": "orbitarium:fable-5.1-frontier-v2",
@@ -940,9 +987,10 @@
       "category": "outdated",
       "order": null,
       "liveUrl": "https://fable-solar-system.vercel.app",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/solar-system/runs/fable/frontier-v2",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/fable/frontier-v2",
       "recordUrl": null,
-      "prompt": "frontier-v2"
+      "prompt": "frontier-v2",
+      "thumb": false
     },
     {
       "key": "orbitarium:gemini-4-argon-source",
@@ -950,9 +998,9 @@
       "id": "gemini-4-argon-source",
       "model": "Gemini 4 Argon",
       "category": "current",
-      "order": 2,
+      "order": 4,
       "liveUrl": "https://orbitarium-gemini-4-argon.biel.dev.br",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/solar-system/runs/gemini-4-argon/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/gemini-4-argon/source",
       "recordUrl": null,
       "prompt": null
     },
@@ -964,9 +1012,10 @@
       "category": "non-frontier",
       "order": null,
       "liveUrl": null,
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/solar-system/runs/gemini-3.8-flash/frontier-v2",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/gemini-3.8-flash/frontier-v2",
       "recordUrl": null,
-      "prompt": "frontier-v2"
+      "prompt": "frontier-v2",
+      "thumb": false
     },
     {
       "key": "orbitarium:gpt-5.6-luna-max-orbitario",
@@ -977,8 +1026,9 @@
       "order": null,
       "liveUrl": null,
       "sourceUrl": null,
-      "recordUrl": "https://github.com/bielxdh3/Frontiers-Models/blob/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/solar-system/RUN-PROVENANCE.md",
-      "prompt": null
+      "recordUrl": "https://github.com/bielxdh3/Frontiers-Models/blob/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/RUN-PROVENANCE.md",
+      "prompt": null,
+      "thumb": false
     },
     {
       "key": "orbitarium:fable-5.2-source",
@@ -986,9 +1036,9 @@
       "id": "fable-5.2-source",
       "model": "Fable 5.2",
       "category": "current",
-      "order": 3,
+      "order": 5,
       "liveUrl": "https://orbitarium-fable-5.2.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/solar-system/runs/fable-5.2/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/fable-5.2/source",
       "recordUrl": null,
       "prompt": null
     },
@@ -997,24 +1047,74 @@
       "benchmark": "orbitarium",
       "id": "gpt-6.3-astra-max-source",
       "model": "GPT-6.3 Astra MAX",
-      "category": "current",
-      "order": 4,
+      "category": "outdated",
+      "order": null,
       "liveUrl": "https://orbitarium-gpt-6.3-astra-max.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/solar-system/runs/gpt-6.3-astra-max/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/gpt-6.3-astra-max/source",
       "recordUrl": null,
-      "prompt": null
+      "prompt": null,
+      "thumb": true
     },
     {
       "key": "orbitarium:gpt-6.3-astra-persistent-source",
       "benchmark": "orbitarium",
       "id": "gpt-6.3-astra-persistent-source",
       "model": "GPT-6.3 Astra Persistent",
-      "category": "current",
-      "order": 5,
+      "category": "outdated",
+      "order": null,
       "liveUrl": "https://orbitarium-gpt-6.3-astra-persistent.biel.dev.br/",
-      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/fb069d336b6e2867b82f63c437d40250ba75adf2/benchmarks/solar-system/runs/gpt-6.3-astra-persistent/source",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/gpt-6.3-astra-persistent/source",
       "recordUrl": null,
-      "prompt": null
+      "prompt": null,
+      "thumb": true
+    },
+    {
+      "key": "orbitarium:opus-5.6-source",
+      "benchmark": "orbitarium",
+      "id": "opus-5.6-source",
+      "model": "Opus 5.6",
+      "category": "current",
+      "order": 0,
+      "liveUrl": "https://orbitarium-opus-5.6.biel.dev.br/",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/opus-5.6/source",
+      "recordUrl": null,
+      "prompt": "orbitarium-v3"
+    },
+    {
+      "key": "orbitarium:sonnet-5.6-source",
+      "benchmark": "orbitarium",
+      "id": "sonnet-5.6-source",
+      "model": "Sonnet 5.6",
+      "category": "current",
+      "order": 1,
+      "liveUrl": "https://orbitarium-sonnet-5.6.biel.dev.br/",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/sonnet-5.6/source",
+      "recordUrl": null,
+      "prompt": "orbitarium-v3"
+    },
+    {
+      "key": "orbitarium:gpt-6.3-astra-max-v3-source",
+      "benchmark": "orbitarium",
+      "id": "gpt-6.3-astra-max-v3-source",
+      "model": "GPT-6.3 Astra MAX",
+      "category": "current",
+      "order": 2,
+      "liveUrl": "https://orbitarium-gpt-astra-6.3-v3.biel.dev.br/",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/gpt-6.3-astra-max-v3/source",
+      "recordUrl": null,
+      "prompt": "orbitarium-v3"
+    },
+    {
+      "key": "orbitarium:gpt-6.3-astra-persistent-v3-source",
+      "benchmark": "orbitarium",
+      "id": "gpt-6.3-astra-persistent-v3-source",
+      "model": "GPT-6.3 Astra Persistent",
+      "category": "current",
+      "order": 3,
+      "liveUrl": "https://orbitarium-astra-6.3-persistent.biel.dev.br/",
+      "sourceUrl": "https://github.com/bielxdh3/Frontiers-Models/tree/81dac16372096c3426a7daf00f9d63d2cff25d0d/benchmarks/solar-system/runs/gpt-6.3-astra-persistent-v3/source",
+      "recordUrl": null,
+      "prompt": "orbitarium-v3"
     }
   ]
 }

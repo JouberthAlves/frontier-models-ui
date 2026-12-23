@@ -2,20 +2,24 @@
 // `current_arena` order from left to right. Reads public/planets/<runId>/earth-map-2048.webp (surface colour,
 // without light) and writes public/globe/earth-2048.webp and earth-1024.webp.
 // Run again when the arena or a map changes: node scripts/globe.mjs
-import { mkdir, readFile } from 'node:fs/promises';
+// The large paper of the Orbitarium, earth-4096.webp, needs larger maps than the ones that are kept: draw them again with
+//   node scripts/planet-maps.mjs <runId> <folder of its build> --only earth --large <folder>
+//   node scripts/globe.mjs --large <folder>
+import { access, mkdir, readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 
+const large = process.argv[2] === '--large' ? process.argv[3] : null;
 const WIDTH = 2048;
 const HEIGHT = 1024;
 /** Where each slice starts, in degrees from the left edge of the map, picked by eye so that no two neighbours show the
  *  same continent. An author who is not here gets the slice with the best score. */
 const CHOSEN = {
-  'gpt-6.1-sol-source': 236,
-  'grok-4.7-solar-source': 145,
-  'gemini-4-argon-source': 240,
-  'fable-5.2-source': 255,
-  'gpt-6.3-astra-max-source': 250,
-  'gpt-6.3-astra-persistent-source': 236
+  'opus-5.6-source': 200,
+  'sonnet-5.6-source': 60,
+  'gpt-6.3-astra-max-v3-source': 245,
+  'gpt-6.3-astra-persistent-v3-source': 138,
+  'gemini-4-argon-source': 300,
+  'fable-5.2-source': 54
 };
 /** Longitudes are tried every few degrees. */
 const STEP = 5;
@@ -81,22 +85,40 @@ async function cut(run) {
   return { data, ...best };
 }
 
-const paper = Buffer.alloc(WIDTH * HEIGHT * 3);
-const cuts = await Promise.all(authors.map(cut));
-cuts.forEach(({ data, from, land }, i) => {
-  const first = Math.round((i / authors.length) * WIDTH);
-  const last = Math.round(((i + 1) / authors.length) * WIDTH);
-  const start = Math.round((from / 360) * WIDTH);
-  for (let y = 0; y < HEIGHT; y++) {
-    for (let x = first; x < last; x++) {
-      const source = (y * WIDTH + ((start + x - first) % WIDTH)) * 3;
-      data.copy(paper, (y * WIDTH + x) * 3, source, source + 3);
+/** One sheet with the slice of every author, `width` px wide, from maps of the same width. */
+function join(maps, width) {
+  const height = width / 2;
+  const paper = Buffer.alloc(width * height * 3);
+  maps.forEach(({ data, from }, i) => {
+    const first = Math.round((i / maps.length) * width);
+    const last = Math.round(((i + 1) / maps.length) * width);
+    const start = Math.round((from / 360) * width);
+    for (let y = 0; y < height; y++) {
+      for (let x = first; x < last; x++) {
+        const source = (y * width + ((start + x - first) % width)) * 3;
+        data.copy(paper, (y * width + x) * 3, source, source + 3);
+      }
     }
-  }
-  console.log(`${authors[i].id}: from ${from - 180} degrees, ${Math.round(land * 100)}% land`);
-});
+  });
+  return () => sharp(paper, { raw: { width, height, channels: 3 } });
+}
 
+const cuts = await Promise.all(authors.map(cut));
+cuts.forEach(({ from, land }, i) => console.log(`${authors[i].id}: from ${from - 180} degrees, ${Math.round(land * 100)}% land`));
 await mkdir('public/globe', { recursive: true });
-const atlas = () => sharp(paper, { raw: { width: WIDTH, height: HEIGHT, channels: 3 } });
-await atlas().webp({ quality: 90, smartSubsample: true }).toFile('public/globe/earth-2048.webp');
-await atlas().resize(WIDTH / 2, HEIGHT / 2).webp({ quality: 88, smartSubsample: true }).toFile('public/globe/earth-1024.webp');
+
+if (large) {
+  // An author with no large map there gets the usual one, enlarged.
+  const maps = await Promise.all(
+    authors.map(async ({ id }, i) => {
+      const own = `${large}/${id}-earth.png`;
+      const file = await access(own).then(() => own, () => `public/planets/${id}/earth-map-2048.webp`);
+      return { from: cuts[i].from, data: await sharp(file).removeAlpha().resize(2 * WIDTH, 2 * HEIGHT, { fit: 'fill' }).raw().toBuffer() };
+    })
+  );
+  await join(maps, 2 * WIDTH)().webp({ quality: 82, smartSubsample: true, effort: 6 }).toFile('public/globe/earth-4096.webp');
+} else {
+  const atlas = join(cuts, WIDTH);
+  await atlas().webp({ quality: 90, smartSubsample: true }).toFile('public/globe/earth-2048.webp');
+  await atlas().resize(WIDTH / 2, HEIGHT / 2).webp({ quality: 88, smartSubsample: true }).toFile('public/globe/earth-1024.webp');
+}

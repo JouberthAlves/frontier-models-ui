@@ -1,7 +1,9 @@
-import { Color, Matrix3, Vector3, Vector4, type IUniform, type Texture } from 'three';
-import { clamp, clamp01, mix, RAD, spring, type Spring } from '../lib/math';
+import { Color, Matrix3, Vector2, Vector3, Vector4, type IUniform, type Texture } from 'three';
+import { clamp, clamp01, mix, RAD } from '../lib/math';
+import { fanOf } from './fan';
 import { RODS } from './glsl/light';
-import { axisOf, FLOOR, LEAN, RING, RINGS_OUTER } from './measures';
+import { axisOf, CUP, FLOOR, LEAN, RING, RINGS } from './measures';
+import type { Springs } from './springs';
 
 /** Where the lamp stands at the start, measured on the shadows of the mockup: degrees around the table (0 in
  *  front, negative to the left) and over it, and its distance in radii of the globe. */
@@ -45,6 +47,7 @@ export function lightUniforms(grain: Texture) {
     uModel: u(1),
     uRingAxis: u(axisOf(LEAN)),
     uRingCentre: u(new Vector3()),
+    uAxis: u(axisOf(LEAN)),
     uRodA: u(Array.from({ length: RODS }, () => new Vector4())),
     uRodB: u(Array.from({ length: RODS }, () => new Vector4())),
     uDrawer: u(0),
@@ -58,15 +61,44 @@ export function lightUniforms(grain: Texture) {
     uTint: u(new Color(TABLE_SUN.r / flat.r, TABLE_SUN.g / flat.g, TABLE_SUN.b / flat.b)),
     uCanopy: u({ x: 0, y: 0 }),
     uStain: u({ x: 0, y: 0 }),
-    uTops: u(new Color())
+    uTops: u(new Color()),
+    // From here on, only the full set of shaders asks.
+    uText: u(0),
+    uBall: u(new Vector3()),
+    uLap: u(0),
+    uRing: u(Array.from({ length: RINGS }, () => new Vector4())),
+    uRow: u(Array.from({ length: RINGS }, () => new Vector2(0, -1))),
+    uLifts: u(Array.from({ length: RINGS }, () => new Vector4())),
+    uFan: u(Array.from({ length: RINGS }, () => new Vector4(...fanOf(1)))),
+    uRingTurn: u(0),
+    uArc: u(new Vector2(-Math.PI, Math.PI)),
+    uWhole: u(0),
+    uApart: u(0),
+    uReach: u(9),
+    uBand: u(1),
+    uHover: u(1),
+    uBallIn: u(new Matrix3()),
+    uPeel: u(-10),
+    uPeelView: u(new Matrix3()),
+    uPlates: u<Texture | null>(null),
+    uPlateGrid: u<Texture | null>(null),
+    uPlateBox: u(new Vector4()),
+    uPlateCount: u(0),
+    uPlateSoft: u(1),
+    uCup: u(new Vector3(CUP.y, CUP.radius + CUP.rim, 0)),
+    uVeilAt: u(new Vector4()),
+    uVeilAxis: u(new Vector3(0, 1, 0)),
+    uVeilCut: u(new Vector4(0, 0, 0, 1)),
+    uVeilSize: u(new Vector4(1.2, 2.2, 1.2, 2.2)),
+    uVeil: u<Texture | null>(null)
   };
 }
 export type LightUniforms = ReturnType<typeof lightUniforms>;
 
 /** The lamp: two weights that follow the hand, and how much of the day has come. */
-export function createLamp() {
-  const around: Spring = spring(LAMP.around, 9);
-  const height: Spring = spring(LAMP.height, 9);
+export function createLamp(springs: Springs) {
+  const around = springs.make(LAMP.around, 9);
+  const height = springs.make(LAMP.height, 9);
   const toLight = new Vector3();
   const side = new Vector3();
   const up = new Vector3();
@@ -103,7 +135,8 @@ export function createLamp() {
     setRise(t: number) {
       rise = t;
     },
-    write(u: LightUniforms) {
+    /** `reach`: radius of the rings. Their middle and their axis are already in the uniforms. */
+    write(u: LightUniforms, reach: number) {
       const now = way();
       const day = clamp01(rise * 1.8) ** 1.5;
       u.uLamp.value.copy(now).multiplyScalar(LAMP.distance);
@@ -124,7 +157,7 @@ export function createLamp() {
       centre.copy(u.uRingAxis.value).multiplyScalar(RING.y).add(u.uRingCentre.value);
       const past = (FLOOR - u.uLamp.value.y) / (centre.y - u.uLamp.value.y);
       centre.sub(u.uLamp.value).multiplyScalar(past).add(u.uLamp.value);
-      u.uRingShade.value.set(centre.x, centre.z, RINGS_OUTER * past, 0);
+      u.uRingShade.value.set(centre.x, centre.z, reach * past, 0);
       const lean = Math.min(0.6, 1.3 / Math.hypot(centre.x, centre.z)) * day;
       u.uCanopy.value.x = centre.x * lean;
       u.uCanopy.value.y = centre.z * lean;

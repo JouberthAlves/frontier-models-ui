@@ -21,8 +21,11 @@ function stop() {
   tell(null);
 }
 
-function open(game: number) {
+function open(game: number, from: number) {
   const audio = new Audio(audioSrc(racingArena[game].id));
+  audio.addEventListener('loadedmetadata', () => {
+    audio.currentTime = from * audio.duration;
+  }, { once: true });
   /** Only the current lap answers: an older one may still fail or pause late. */
   const on = (event: 'play' | 'pause' | 'ended' | 'error', answer: () => void) => audio.addEventListener(event, () => lap?.audio === audio && answer());
   // The system may also pause it, and play it again: headphones, media keys, a call.
@@ -33,12 +36,13 @@ function open(game: number) {
   return { game, audio };
 }
 
-/** Plays, or pauses, the lap of a game. A paused lap goes on from where it was. */
-export function toggleLap(game: number) {
+/** Plays, or pauses, the lap of a game. The first time it starts at a fraction of the lap, 0 to 1; a paused one goes on
+ *  from where it was. */
+export function toggleLap(game: number, from = 0) {
   if (playing === game) return lap?.audio.pause();
   if (lap?.game !== game) {
     stop();
-    lap = open(game);
+    lap = open(game, from);
   }
   const { audio } = lap;
   // A pause during the download also rejects: that one is not a failure.

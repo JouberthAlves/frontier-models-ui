@@ -1,32 +1,21 @@
-.back { position: absolute; left: calc(var(--left) - 8px); top: calc(max(2.3 * var(--u), 24px) - 22px + env(safe-area-inset-top)); display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 6px; border-radius: 6px; font-size: max(1.12 * var(--u), 16px); font-weight: 650; font-stretch: 84%; text-decoration: none; }
-
-.column { position: absolute; left: var(--left); top: max(6.4 * var(--u), 60px); bottom: max(3 * var(--u), 16px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; width: calc(31 * var(--u)); }
+/* What the text of the inner places has in common. It starts where the words of the opening do, under the stem of its
+   title: the large letters of a name bring air of their own. */
+.column { position: absolute; left: calc(var(--left) + 0.34 * var(--u)); top: max(6.4 * var(--u), 60px); bottom: max(3 * var(--u), 16px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; width: calc(31 * var(--u)); }
 .place-title { font-size: calc(5.4 * var(--u)); font-weight: 735; font-stretch: 74.5%; line-height: 0.92; letter-spacing: -0.014em; text-wrap: balance; }
+.column > .place-title { margin-left: -0.03em; }
 .place-title + p { margin-top: calc(1.2 * var(--u)); font-size: max(1.35 * var(--u), 16px); }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: max(1.5 * var(--u), 14px); }
 
-.racing__title { font-size: max(2.5 * var(--u), 22px); font-weight: 720; font-stretch: 74.5%; line-height: 1; letter-spacing: -0.006em; }
-.racing .track { flex: none; width: min(30 * var(--u), 52svh); margin: calc(1 * var(--u)) 0; }
-.racing h2 { font-size: max(2.5 * var(--u), 24px); font-weight: 720; font-stretch: 74.5%; line-height: 1.02; letter-spacing: -0.006em; }
-.racing p { margin-top: 4px; font-size: max(1.12 * var(--u), 16px); }
-.racing h2 + p { font-weight: 600; }
+/* An action in ink, in the line of the text. */
+.link { display: inline-flex; align-items: center; min-height: 44px; border-radius: 4px; font-size: max(1.12 * var(--u), 16px); font-weight: 560; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 0.24em; }
+.link:hover { text-decoration-thickness: 2.5px; }
 
-/* A low window: the drawing and what it says stand side by side. */
-@media (max-height: 559.98px) and (min-aspect-ratio: 1/1) {
-  .racing { display: grid; grid-template-columns: auto minmax(190px, 1fr); grid-template-rows: auto 1fr; align-content: center; gap: 6px 16px; width: 54vw; top: 48px; }
-  .racing__title { grid-column: 1 / -1; }
-  .racing .track { width: min(27vw, 66svh); margin: 0; align-self: center; }
-  .racing__game { align-self: center; }
-}
+.compare { display: flex; flex-wrap: wrap; gap: 0 max(1.4 * var(--u), 16px); }
+.compare.is-open { display: block; margin-top: max(0.6 * var(--u), 6px); }
+.compare__head { display: flex; align-items: baseline; gap: max(1.4 * var(--u), 16px); }
+.compare__head p { font-size: max(1.12 * var(--u), 16px); }
+
 @media (max-aspect-ratio: 1/1) {
-  .column { left: 0; right: 0; top: auto; bottom: 0; width: auto; padding: 0 var(--left) max(2svh, 16px); }
+  .column { left: 0; right: 0; top: auto; bottom: var(--strip); width: auto; padding: 0 var(--left) max(1.6svh, 12px); }
   .place-title { font-size: min(12vw, 7svh); }
-  .racing { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(136px, 1fr); gap: 1.4svh 18px; }
-  .racing__title { grid-column: 1 / -1; font-size: clamp(22px, 6.2vw, 44px); }
-  .racing .track { width: min(100%, 42svh); margin: 0; }
-  .racing__game { align-self: center; }
-  .racing .is-strong { flex: 1 0 100%; }
-  .racing .is-square { flex: 0 1 64px; }
-  .racing h2 { font-size: clamp(22px, 5.6vw, 40px); }
-  .racing p { font-size: clamp(16px, 2.4vw, 20px); line-height: 1.25; }
 }

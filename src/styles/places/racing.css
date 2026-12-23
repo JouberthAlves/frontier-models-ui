@@ -1,0 +1,44 @@
+/* The stands: #/corrida. */
+.racing__title { font-size: max(2.5 * var(--u), 22px); font-weight: 720; font-stretch: 74.5%; line-height: 1; letter-spacing: -0.006em; }
+.racing .track { flex: none; width: min(30 * var(--u), 52svh); margin: calc(1 * var(--u)) 0; }
+.racing h2 { font-size: max(2.5 * var(--u), 24px); font-weight: 720; font-stretch: 74.5%; line-height: 1.02; letter-spacing: -0.006em; }
+.racing p { margin-top: 4px; font-size: max(1.12 * var(--u), 16px); }
+.racing h2 + p { font-weight: 600; }
+
+/* The name of a row stands on the edge of its ledge, turned with it. The button reaches further than the tag. */
+.ledge { position: absolute; left: 0; top: 0; display: grid; place-items: center start; width: max-content; height: 44px; margin-top: -22px; transform-origin: 0 50%; }
+.ledge span { display: block; padding: 0.32em 0.6em 0.3em; border-radius: 5px; background: var(--cream); font-size: max(0.98 * var(--u), 14px); font-weight: 600; font-stretch: 84%; line-height: 1; white-space: nowrap; box-shadow: 1px 2px 2px #18191859; transition: background 0.2s, color 0.2s; }
+.ledge[aria-pressed='true'] span { background: var(--ink); color: var(--cream); }
+.ledge:focus-visible { outline: none; box-shadow: none; }
+.ledge:focus-visible span { box-shadow: 0 0 0 2px var(--cream), 0 0 0 5px var(--ink); }
+
+/* The stretches of the lap, under the photo in front. */
+.zones { position: fixed; left: var(--front, 66vw); bottom: max(1.6 * var(--u), 8px); translate: -50% 0; }
+.zones ul { display: flex; }
+.zones button { position: relative; height: 44px; padding: 0 max(0.95 * var(--u), 10px); border-radius: 8px; font-size: max(1.5 * var(--u), 17px); font-weight: 685; font-stretch: 73%; line-height: 1; white-space: nowrap; }
+.zones__tag { position: absolute; left: 0; top: calc(22px - max(1.225 * var(--u), 15px)); height: max(2.45 * var(--u), 30px); border-radius: 8px; background: var(--cream); }
+
+/* A low window: the drawing and what it says stand side by side. */
+@media (max-height: 559.98px) and (min-aspect-ratio: 1/1) {
+  .racing { display: grid; grid-template-columns: auto minmax(190px, 1fr); grid-template-rows: auto 1fr; align-content: center; gap: 6px 16px; width: 54vw; top: 48px; }
+  .racing__title { grid-column: 1 / -1; }
+  .racing .track { width: min(27vw, 66svh); margin: 0; align-self: center; }
+  .racing__game { align-self: center; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .racing { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 1svh 18px; align-items: center; }
+  .racing__title { position: absolute; clip-path: inset(50%); }
+  .racing .track { width: min(100%, 24svh); margin: 0; justify-self: center; }
+  .racing__game { display: contents; }
+  .racing .actions { grid-column: 1 / -1; flex-wrap: nowrap; margin: 0; }
+  .racing h2 { font-size: clamp(22px, 5.6vw, 40px); }
+  .racing p { font-size: clamp(16px, 2.4vw, 20px); line-height: 1.25; }
+  .zones { position: relative; left: 0; bottom: 0; translate: none; order: -1; grid-column: 1 / -1; margin: 0 -10px; }
+  .zones ul { justify-content: space-between; }
+}
+@media (max-aspect-ratio: 1/1) and (min-width: 600px) {
+  .racing__title { position: static; clip-path: none; grid-column: 1 / -1; font-size: clamp(22px, 4.6vw, 44px); }
+}
+/* On a large window the buttons grow with the words around them. */
+:is(.racing, .race) .button { min-height: max(3.2 * var(--u), 46px); font-size: max(1.18 * var(--u), 17px); }
+:is(.racing, .race) .button.is-square { min-width: max(3.05 * var(--u), 44px); }

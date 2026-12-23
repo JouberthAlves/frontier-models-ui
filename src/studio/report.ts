@@ -1,86 +1,105 @@
-import { Vector3 } from 'three';
+import { Vector3, type Object3D } from 'three';
+import { olderRuns, promptKeys } from '../data/archive';
 import { mod, RAD } from '../lib/math';
+import type { Place } from '../state/store';
 import type { Camera } from './camera';
 import type { Lamp } from './lamp';
-import { CRANK, PHOTO, PHOTOS, PRINT, RING, ringMiddle, RINGS, RINGS_OUTER, WEDGES } from './measures';
-import { wedgeAngle, type Model, type Pose } from './model';
-import type { Frame, Rect } from './types';
+import { CRANK, PHOTOS, RINGS } from './measures';
+import type { Model } from './model';
+import { frontWedge, type Pose } from './pose';
+import { ringEdges, ringPoint } from './rings';
+import type { Frame, Rect, Slab } from './types';
 
 const AROUND = 48;
+const slab = (): Slab => ({ x: 0, y: 0, w: 0, h: 0, turn: 0, corners: Array<number>(8).fill(0), there: 0 });
+const list = <T>(length: number, make: () => T): T[] => Array.from({ length }, make);
 
-/** Says where every piece is on the page. The same object every frame. */
-export function createReport(camera: Camera, lamp: Lamp, model: Model) {
-  const frame: Frame = {
-    rows: Array.from({ length: RINGS }, () => ({ x: 0, y: 0, h: 0 })),
-    wedges: Array.from({ length: WEDGES }, () => ({ x: 0, y: 0, facing: 0 })),
-    globe: { x: 0, y: 0, r: 0 },
-    rings: { x: 0, y: 0, w: 0, h: 0 },
-    crank: { x: 0, y: 0 },
-    front: { x: 0, y: 0, w: 0, h: 0 },
-    lap: 0,
-    photo: 0,
-    zone: 0,
-    spin: { turn: 0, tilt: 0 },
-    light: { around: 0, height: 0, shadow: { x: 0, y: 0 } }
-  };
+export const createFrame = (places: Place[]): Frame => ({
+  there: Object.fromEntries(places.map(place => [place, 0])) as Record<Place, number>,
+  rows: list(RINGS, () => ({ x: 0, y: 0, turn: 0, h: 0, there: 0 })),
+  wedge: 0,
+  globe: { x: 0, y: 0, r: 0 },
+  rings: { x: 0, y: 0, w: 0, h: 0 },
+  crank: { x: 0, y: 0 },
+  front: { x: 0, y: 0, w: 0, h: 0 },
+  prints: list(2, slab),
+  sheets: list(promptKeys.length, slab),
+  sheetOnTop: 0,
+  older: list(olderRuns.length, () => ({ ...slab(), near: 0, small: { w: 0, h: 0 }, large: { w: 0, h: 0 } })),
+  olderOnTop: -1,
+  piles: list(2, () => ({ title: { x: 0, y: 0 }, end: { x: 0, y: 0 } })),
+  pitch: 0,
+  part: 0,
+  lap: 0,
+  photo: 0,
+  zone: 0,
+  crown: 0,
+  spin: { turn: 0, tilt: 0 },
+  light: { around: 0, height: 0, shadow: { x: 0, y: 0 } }
+});
+
+/** Box around points of the page. */
+export function boxAround(points: { x: number; y: number }[], out: Rect) {
+  const xs = points.map(({ x }) => x);
+  const ys = points.map(({ y }) => y);
+  out.x = Math.min(...xs);
+  out.y = Math.min(...ys);
+  out.w = Math.max(...xs) - out.x;
+  out.h = Math.max(...ys) - out.y;
+}
+
+const CORNERS = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
+const [corner, right, up] = [new Vector3(), new Vector3(), new Vector3()];
+/** A paper of the studio as the page sees it. Exact for one that faces the camera; close enough for one that lies on
+ *  the table under it. Size in units of the object. */
+export function writeSlab(camera: Camera, object: Object3D, width: number, height: number, there: number, out: Slab) {
+  right.setFromMatrixColumn(object.matrixWorld, 0).multiplyScalar(width / 2);
+  up.setFromMatrixColumn(object.matrixWorld, 1).multiplyScalar(height / 2);
+  const end = (x: number, y: number) => camera.project(corner.setFromMatrixPosition(object.matrixWorld).addScaledVector(right, x).addScaledVector(up, y));
+  const [middle, east, west, north, south] = [end(0, 0), end(1, 0), end(-1, 0), end(0, 1), end(0, -1)];
+  out.x = middle.x;
+  out.y = middle.y;
+  out.w = Math.hypot(east.x - west.x, east.y - west.y);
+  out.h = Math.hypot(north.x - south.x, north.y - south.y);
+  out.turn = Math.atan2(east.y - west.y, east.x - west.x);
+  CORNERS.forEach(([x, y], i) => {
+    const seen = end(x, y);
+    out.corners[2 * i] = seen.x;
+    out.corners[2 * i + 1] = seen.y;
+  });
+  out.there = there;
+}
+
+/** Says where every shared piece is on the page. The same object every frame; the places add what is theirs. */
+export function createReport(camera: Camera, lamp: Lamp, model: Model, frame: Frame) {
   const point = new Vector3();
   const way = new Vector3();
 
-  /** Point of a ring on the page. `angle`: from the front of the model, to the right. */
-  const onRing = (ring: number, r: number, angle: number) =>
-    camera.project(model.rings[ring].group.localToWorld(point.set(r * Math.sin(angle), RING.y, r * Math.cos(angle))));
-
-  function around(points: { x: number; y: number }[], out: Rect) {
-    const xs = points.map(({ x }) => x);
-    const ys = points.map(({ y }) => y);
-    out.x = Math.min(...xs);
-    out.y = Math.min(...ys);
-    out.w = Math.max(...xs) - out.x;
-    out.h = Math.max(...ys) - out.y;
-  }
-
   return {
-    frame,
-    write(pose: Pose, game: number): Frame {
-      const middle = camera.project(point.set(0, 0, 0));
+    write(pose: Pose) {
+      const middle = camera.project(model.globe.getWorldPosition(point));
       const eye = camera.lens.position;
-      const depth = -way.copy(eye).negate().dot(camera.back);
+      const depth = way.copy(eye).sub(point).dot(camera.back);
       frame.globe.x = middle.x;
       frame.globe.y = middle.y;
       // The outline of a ball is a little larger than its radius at that distance.
       frame.globe.r = camera.focal / Math.sqrt(Math.max(0.1, depth * depth - 1));
 
-      frame.wedges.forEach((wedge, i) => {
-        const angle = wedgeAngle(pose, i);
-        model.leaning.localToWorld(point.set(Math.sin(angle), 0.25, Math.cos(angle)).normalize());
-        wedge.facing = way.copy(eye).sub(point).normalize().dot(point);
-        Object.assign(wedge, camera.project(point));
-      });
+      frame.wedge = frontWedge(pose.globe);
 
-      around(
-        Array.from({ length: AROUND }, (_, k) => onRing(RINGS - 1, RINGS_OUTER, (k / AROUND) * Math.PI * 2)),
+      const last = RINGS - 1;
+      const [, outer] = ringEdges(pose, last);
+      boxAround(
+        list(AROUND, () => 0).map((_, k) => camera.project(ringPoint(pose, outer, (k / AROUND) * Math.PI * 2, pose.rings[last].height, point))),
         frame.rings
       );
-      frame.rows.forEach((row, i) => {
-        const [low, high] = [onRing(i, ringMiddle(i) + PRINT.height / 2, 0), onRing(i, ringMiddle(i) - PRINT.height / 2, 0)];
-        row.h = Math.abs(low.y - high.y);
-        const left = onRing(i, ringMiddle(i), -Math.PI / 2);
-        row.x = left.x;
-        row.y = left.y;
-      });
 
-      const arm = CRANK.arm;
-      Object.assign(frame.crank, camera.project(point.set(CRANK.x + arm * Math.cos(pose.crank), (CRANK.gripLow + CRANK.gripHigh) / 2, CRANK.z + arm * Math.sin(pose.crank))));
+      const { arm, gripLow, gripHigh } = CRANK;
+      Object.assign(frame.crank, camera.project(point.set(CRANK.x + arm * Math.cos(pose.crank), (gripLow + gripHigh) / 2, CRANK.z + arm * Math.sin(pose.crank))));
 
       frame.lap = mod(pose.lap, PHOTOS);
       frame.photo = mod(Math.round(pose.lap), PHOTOS);
       frame.zone = Math.floor(frame.photo / (PHOTOS / 4));
-      const off = (Math.round(pose.lap) - pose.lap) * PHOTO;
-      const half = PHOTO / 2;
-      around(
-        [-half, 0, half].flatMap(a => [-1, 1].map(s => onRing(game, ringMiddle(game) + (s * PRINT.height) / 2, off + a))),
-        frame.front
-      );
 
       const light = lamp.way();
       frame.light.around = Math.atan2(light.x, light.z) / RAD;
@@ -89,7 +108,6 @@ export function createReport(camera: Camera, lamp: Lamp, model: Model) {
       const long = Math.hypot(x, y) || 1;
       frame.light.shadow.x = x / long;
       frame.light.shadow.y = y / long;
-      return frame;
     }
   };
 }

@@ -16,7 +16,6 @@ export const useReducedMotion = () => useSyncExternalStore(subscribeReduced, pre
 
 /** Model on top, text under it. The style sheets ask the same question. */
 export const prefersPortrait = () => matches('(max-aspect-ratio: 1/1)');
-export const isTouchDevice = () => matches('(hover: none) and (pointer: coarse)');
 export const isSmallScreen = () => matches('(max-width: 767px)');
 
 /** Runs a callback when the browser is idle. Safari has no requestIdleCallback. */

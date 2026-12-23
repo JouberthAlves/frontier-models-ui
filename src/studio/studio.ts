@@ -1,25 +1,35 @@
-import { Mesh, Scene, WebGLRenderer, type IUniform, type Texture } from 'three';
+import { LinearSRGBColorSpace, Scene, WebGLRenderer, type IUniform } from 'three';
 import { orbitArena, racingArena } from '../data/archive';
 import { globeSrc, lapSrc } from '../data/assets';
 import { arenaTracks } from '../data/tracks';
 import { hasGpu } from '../lib/gpu';
 import { photoAt } from '../lib/lap';
-import { clamp01, mod, settle, stepSpring } from '../lib/math';
-import { prefersReducedMotion } from '../lib/motion';
+import { clamp01, mod } from '../lib/math';
+import { prefersReducedMotion, whenIdle } from '../lib/motion';
+import type { Place } from '../state/store';
+import { createBackdrop } from './backdrop';
 import { createCamera } from './camera';
+import { createHand } from './hand';
 import { createInput } from './input';
+import { createJourney } from './journey';
 import { createLamp, LAMP, lightUniforms } from './lamp';
 import { createLoop } from './loop';
 import { createMaterials } from './materials';
 import { PHOTOS } from './measures';
-import { createModel, frontWedge } from './model';
+import { createModel } from './model';
 import { grainTexture } from './noise';
+import { createPaper } from './paper';
 import { createPick } from './pick';
 import { createPictures } from './pictures';
-import { mixShots, shotFromAbove, shotOf } from './places';
-import { createReport } from './report';
+import { PLACES } from './places';
+import type { Kit, StudioPlace } from './places/place';
+import { createPlates } from './plates';
+import { createPose, frontWedge, rest } from './pose';
+import { createFrame, createReport } from './report';
 import { createRig } from './rig';
 import { sweepGeometry } from './shapes';
+import { mixShots } from './shots';
+import { createSprings } from './springs';
 import type { EntryPose, Studio, StudioOptions, Target } from './types';
 
 /** Seconds a late picture takes to come up. */
@@ -34,16 +44,21 @@ const COARSE = 0.85;
 const density = () => Math.min(Math.max(window.devicePixelRatio || 1, FINE), 2);
 /** Degrees and ms of the greeting of the sun, after the entry. */
 const NOD = { by: 11, ms: 1000 };
+const CRANK_STEP = Math.PI / 4;
 
 function createRenderer(canvas: HTMLCanvasElement): WebGLRenderer | null {
   if (!hasGpu()) return null;
   try {
-    return new WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'high-performance' });
+    const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, stencil: false, powerPreference: 'high-performance' });
+    // The shaders write what the screen shows. Said this way, the same programs also draw into a texture.
+    renderer.outputColorSpace = LinearSRGBColorSpace;
+    return renderer;
   } catch {
     return null;
   }
 }
 
+/** The model on its table. It knows how to draw, travel and be touched; what each place is, only `places/` knows. */
 export function createStudio({ canvas, view: firstView, layout: firstLayout, onEvent, onFrame }: StudioOptions): Studio {
   let renderer = createRenderer(canvas);
   let view = { ...firstView };
@@ -54,54 +69,141 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
   let entry: EntryPose | null = null;
   let nod = 0;
 
+  const still = () => !renderer || prefersReducedMotion();
+  const springs = createSprings();
+  const pose = createPose();
   const grain = grainTexture(renderer ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 1);
   const light = lightUniforms(grain);
   const materials = createMaterials(light);
-  const paper: IUniform<Texture | null> = { value: null };
-  const model = createModel(materials, light, paper);
+  const plates = createPlates(light);
+  const model = createModel(materials, light);
   const camera = createCamera();
-  const lamp = createLamp();
-  const rig = createRig(prefersReducedMotion);
-  const report = createReport(camera, lamp, model);
-  const pick = createPick(camera, light, rig.pose);
-  const pictures = renderer && createPictures(renderer);
+  const lamp = createLamp(springs);
+  const rig = createRig(springs, still);
+  const pick = createPick(camera, light, pose);
+  const pictures = createPictures(() => renderer);
+  const backdrop = renderer && createBackdrop(renderer);
   /** Pictures on their way up, from 0 to 1. */
-  const fading = new Set<IUniform<number>>();
+  const fading = new Set<{ value: number }>();
 
   const scene = new Scene();
-  const table = new Mesh(sweepGeometry(), materials.table());
+  const front = new Scene();
+  const table = materials.mesh(sweepGeometry(), materials.table());
   // Last: most of it is behind the model, and its shader is the dearest.
   table.renderOrder = 1;
   table.frustumCulled = false;
   scene.add(model.root, table);
 
-  /* ---------- frames ---------- */
-  function draw(dt: number): boolean {
-    const still = !renderer || prefersReducedMotion();
-    if (still) {
-      rig.settle();
-      settle(lamp.around);
-      settle(lamp.height);
+  /* ---------- places ---------- */
+  const show = (appear: { value: number }) => {
+    if (!ready) appear.value = 1;
+    else {
+      fading.add(appear);
+      wake();
     }
-    let moving = rig.step(dt, view.place === 'home' && !entry);
-    for (const s of [lamp.around, lamp.height]) if (s.x !== s.target || s.v) moving = stepSpring(s, dt) || moving;
+  };
+  const kit: Kit = {
+    get view() {
+      return view;
+    },
+    get layout() {
+      return layout;
+    },
+    pose, camera, lamp, rig, model, materials, light, pictures, show,
+    spring: springs.make,
+    paper: () => createPaper(materials, plates),
+    amount: place => journey.amount(place),
+    shot: (place, page = layout) => of(place).shot(page, view),
+    reduced: still,
+    wake: () => wake(),
+    emit: onEvent
+  };
+  const places = new Map<Place, StudioPlace>();
+  const of = (name: Place): StudioPlace => {
+    const place = places.get(name);
+    if (!place) throw new Error(`No place called ${name}`);
+    return place;
+  };
+  for (const [name, make] of PLACES) {
+    const place = make(kit);
+    places.set(name, place);
+    if (place.root) scene.add(place.root);
+    if (place.front) front.add(place.front);
+  }
+  const current = () => of(view.place);
+  const names = [...places.keys()];
+  const journey = createJourney(name => of(name).on, names, view.place);
+  const frame = createFrame(names);
+  const report = createReport(camera, lamp, model, frame);
+  /** Places that were in the last frame: each one hears once that it is gone. */
+  const written = new Set<Place>();
+
+  /* ---------- frames ---------- */
+  /** Shaders of each set that are built. A journey waits for them instead of freezing on its first frame. */
+  const built = { plain: false, full: false };
+  const waiting = () => renderer !== null && ready && !built.full && !current().plain;
+
+  function draw(dt: number): boolean {
+    const wait = waiting();
+    const trip = wait ? 0 : dt;
+    if (still()) {
+      springs.settle();
+      journey.arrive();
+    }
+    let moving = rig.step(dt, Boolean(current().idles) && !entry);
+    moving = springs.step(dt) || moving;
+    moving = (journey.step(trip) && !wait) || moving;
     for (const uniform of fading) {
       uniform.value = clamp01(uniform.value + dt / FADE);
       if (uniform.value === 1) fading.delete(uniform);
       moving = true;
     }
-    const held = entry && entry.descent < 1 ? mixShots(shotFromAbove(layout), shotOf('home', layout), entry.descent) : null;
-    moving = camera.step(dt, rig.raise.x, held) || moving;
+    rest(pose);
+    rig.write(pose);
+    const seen = names.filter(name => journey.amount(name) > 0);
+    for (const name of seen) {
+      const place = of(name);
+      moving = place.step?.(dt, journey.amount(name)) || moving;
+      place.pose?.(pose, journey.amount(name));
+    }
+
+    const to = current().shot(layout, view);
+    const above = entry && entry.descent < 1 && current().entry?.(layout);
+    moving = (camera.step(trip, to, above && entry ? mixShots(above, to, entry.descent) : null) && !wait) || moving;
     lamp.setRise(entry ? entry.sun : 1);
     light.uModel.value = entry ? entry.model : 1;
-    model.pose(rig.pose);
+    const reach = model.pose(pose);
     model.focus.value.set(camera.distance, BLUR);
     model.grips.crank.value = rig.grip.crank.x;
     model.grips.drawer.value = rig.grip.drawer.x;
-    lamp.write(light);
+    lamp.write(light, reach);
+    light.uText.value = 1 - journey.amount('home');
+    let blur = 0;
+    places.forEach((place, name) => {
+      const amount = journey.amount(name);
+      if (place.root) place.root.visible = amount > 0;
+      if (place.front) place.front.visible = amount > 0;
+      if (!amount) return;
+      place.arrange?.(amount);
+      blur = Math.max(blur, place.blur?.(amount) ?? 0);
+    });
     scene.updateMatrixWorld();
-    if (renderer && ready) renderer.render(scene, camera.lens);
-    onFrame(report.write(rig.pose, view.game));
+    front.updateMatrixWorld();
+    plates.write();
+    if (renderer && backdrop && ready) {
+      materials.dress(seen.every(name => of(name).plain) ? 'plain' : 'full');
+      backdrop.render(scene, front.children.some(({ visible }) => visible) ? front : null, camera.lens, clamp01(blur));
+    }
+
+    report.write(pose);
+    for (const name of names) {
+      const amount = journey.amount(name);
+      frame.there[name] = amount;
+      if (amount || written.has(name)) of(name).write?.(frame, amount);
+      if (amount) written.add(name);
+      else written.delete(name);
+    }
+    onFrame(frame);
     return moving;
   }
 
@@ -110,51 +212,40 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
     camera.resize(layout.width, layout.height);
     renderer?.setPixelRatio(density() * quality);
     renderer?.setSize(layout.width, layout.height, false);
+    backdrop?.resize(layout.width, layout.height);
   }
 
-  const loop = createLoop({ frame: draw, resize, smallest: COARSE / density(), next: () => (view.place === 'home' && !entry && renderer ? rig.untilIdle() : Infinity), rest: rig.rest });
+  const loop = createLoop({ frame: draw, resize, smallest: COARSE / density(), next: () => (current().idles && !entry && renderer ? rig.untilIdle() : Infinity), rest: rig.rest });
   const { wake } = loop;
+  const touch = () => {
+    rig.touch();
+    wake();
+  };
 
   /* ---------- the hand ---------- */
-  const crankStep = Math.PI / 4;
+  function point(target: Target | null) {
+    rig.point(target);
+    current().point?.(target);
+  }
   function click(target: Target) {
-    const { place } = view;
-    if (target.kind === 'crank') {
-      rig.crankSpeed('sent');
-      rig.turnCrank(crankStep);
-    } else if (target.kind === 'wedge') {
-      if (place === 'orbitarium') return onEvent({ type: 'open-author', author: target.index });
-      onEvent({ type: 'author', author: target.index });
-      onEvent({ type: 'go', place: 'orbitarium' });
-    } else if (target.kind === 'ring') {
-      if (place === 'racing') return onEvent({ type: 'open-game', game: target.index });
-      onEvent({ type: 'elect', game: target.index });
-      onEvent({ type: 'go', place: 'racing' });
-    } else if (target.kind === 'drawer') onEvent({ type: 'go', place: 'prompts' });
+    if (target.kind !== 'crank') return current().click?.(target);
+    rig.crankSpeed('sent');
+    rig.turnCrank(CRANK_STEP);
   }
-  /** In the Orbitarium the globe stops with a wedge in front, and that is the author. */
-  const inFront = () => frontWedge({ ...rig.pose, globe: rig.globe.target });
-  function electFront() {
-    const author = inFront();
-    rig.face(author);
-    onEvent({ type: 'author', author });
-  }
+  const usual = createHand({ camera, lamp, light, rig, pick, pose });
   const input = createInput({
     canvas,
-    camera,
-    lamp,
-    rig,
-    pick,
-    axis: light.uRingAxis.value,
-    open: () => ready && (!entry || entry.descent >= 1),
-    wake,
+    at: (x, y) => pick.at(x, y, current().pick),
+    grab: (target, x, y) => current().grab?.(target, x, y) ?? usual(target, x, y),
+    point,
     click,
-    released: piece => {
-      if (view.place === 'orbitarium' && piece === 'globe') electFront();
-    },
+    released: ({ piece }) => current().released?.(piece),
+    open: () => ready && (!entry || entry.descent >= 1),
+    touch,
     emit(event) {
       if (event.type === 'drag') window.clearTimeout(nod);
       onEvent(event);
+      wake();
     }
   });
 
@@ -169,24 +260,58 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
     wake();
   }
 
-  /* ---------- pictures ---------- */
-  const show = (appear: IUniform<number>) => {
-    if (!ready) appear.value = 1;
-    else {
-      fading.add(appear);
+  /* ---------- pictures and shaders ---------- */
+  const prepared = new Map<Place, Promise<void>>();
+  /** Everything a place needs, once: its pictures, its pieces, its shaders. */
+  function prepare(name: Place): Promise<void> {
+    const place = of(name);
+    const done = prepared.get(name) ?? Promise.resolve(place.prepare?.()).then(async () => {
+      for (const group of [place.root, place.front]) if (group && renderer && !disposed) await renderer.compileAsync(group, camera.lens, scene);
       wake();
+    });
+    prepared.set(name, done);
+    return done;
+  }
+  const building = new Map<keyof typeof built, Promise<void>>();
+  function build(set: keyof typeof built): Promise<void> {
+    const make = async () => {
+      if (!renderer || disposed) return;
+      await renderer.compileAsync(materials.rack(set), camera.lens, scene);
+      if (set === 'full') await backdrop?.compile(camera.lens);
+      built[set] = true;
+      wake();
+    };
+    const done = building.get(set) ?? make();
+    building.set(set, done);
+    return done;
+  }
+  /** One thing at a time, once the entry is over and whenever the browser has nothing better to do. */
+  async function prepareRest() {
+    const idle = async () => {
+      while (entry && !disposed) await new Promise(resolve => window.setTimeout(resolve, 250));
+      await new Promise<void>(resolve => whenIdle(resolve));
+    };
+    for (const set of ['full', 'plain'] as const) {
+      await idle();
+      await build(set);
     }
-  };
+    for (const name of names) {
+      await idle();
+      if (disposed || !renderer) return;
+      await prepare(name);
+    }
+  }
+
   async function load(): Promise<void> {
-    if (!renderer || !pictures) return;
+    if (!renderer) return;
     await Promise.all([
       pictures.load(globeSrc, texture => {
-        paper.value = texture;
-        show(model.appear);
+        model.paper.uPaper.value = texture;
+        show(model.paper.uAppear);
       }),
       ...racingArena.map((run, i) =>
         pictures.load(lapSrc(run.id), texture => {
-          const { uniforms } = model.rings[i];
+          const uniforms: Record<string, IUniform> = model.rings[i].uniforms;
           uniforms.uSheet.value = texture;
           show(uniforms.uAppear);
         })
@@ -194,11 +319,13 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
     ]);
     if (disposed || !renderer) return;
     // The shaders are built while the page still shows the entry.
-    await renderer.compileAsync(scene, camera.lens);
+    if (current().plain) await build('plain');
+    else await Promise.all([build('full'), prepare(view.place)]);
     if (disposed) return;
     ready = true;
     loop.now();
     wake();
+    void prepareRest();
   }
 
   function lose(event: Event) {
@@ -210,9 +337,8 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
   canvas.addEventListener('webglcontextlost', lose);
 
   resize(1);
-  camera.go(shotOf(view.place, layout), false);
-  rig.visit(view);
-  rig.settle();
+  for (const name of names) if (journey.amount(name)) of(name).update?.(view, null);
+  springs.settle();
   queueMicrotask(() => !disposed && onEvent({ type: 'live', on: renderer !== null }));
   wake();
 
@@ -221,18 +347,23 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
       return renderer !== null;
     },
     update(next, nextLayout) {
-      const { place, author } = view;
+      const before = view;
       const resized = nextLayout.width !== layout.width || nextLayout.height !== layout.height;
       view = { ...next };
       layout = nextLayout;
       if (resized) resize();
-      const shot = shotOf(view.place, layout);
-      if (view.place !== place) {
-        camera.go(shot, !prefersReducedMotion() && renderer !== null);
-        rig.visit(view);
+      if (view.place !== before.place) {
+        const stayed = new Set(names.filter(name => journey.amount(name) > 0));
+        journey.go(view.place);
+        camera.go(!still());
+        rig.point(null);
+        rig.touch();
+        of(before.place).leave?.();
+        void build('full');
+        void prepare(view.place);
+        for (let name: Place | undefined = view.place; name; name = of(name).on) of(name).update?.(view, stayed.has(name) ? before : null);
       } else {
-        camera.settle(shot);
-        if (view.author !== author && (place === 'orbitarium' || place === 'author')) rig.face(view.author);
+        for (let name: Place | undefined = view.place; name; name = of(name).on) of(name).update?.(view, before);
       }
       if (resized && ready) loop.now();
       wake();
@@ -246,62 +377,67 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
       wake();
     },
     hint(section) {
-      if (view.place === 'home') rig.hint(section);
+      current().hint?.(section);
       wake();
     },
     point(target) {
-      rig.touch();
-      rig.point(target);
-      wake();
+      point(target);
+      touch();
     },
     turnGlobe(steps) {
       // At the start the globe turns freely, and the chosen author may be out of sight.
-      const author = mod((view.place === 'home' ? inFront() : view.author) + steps, orbitArena.length);
-      rig.touch();
+      const author = mod(frontWedge(rig.globe.target) + steps, orbitArena.length);
       rig.face(author);
       onEvent({ type: 'author', author });
-      wake();
+      touch();
     },
     turnRings(photos) {
-      rig.touch();
       rig.turnLap(photos);
-      wake();
+      touch();
     },
     turnToZone(zone) {
       const middle = (zone + 0.5) * (PHOTOS / 4);
-      rig.touch();
       rig.turnLap(mod(middle - rig.lap.target + PHOTOS / 2, PHOTOS) - PHOTOS / 2);
-      wake();
+      touch();
     },
     turnCrank(steps) {
-      rig.touch();
       rig.crankSpeed('sent');
-      rig.turnCrank(steps * crankStep);
-      wake();
+      rig.turnCrank(steps * CRANK_STEP);
+      touch();
     },
     moveLight(around, height) {
       window.clearTimeout(nod);
-      rig.touch();
       lamp.around.speed = lamp.height.speed = 7;
       lamp.aim(lamp.around.target + around, lamp.height.target + height);
-      wake();
+      touch();
     },
     resetLight() {
       window.clearTimeout(nod);
-      rig.touch();
       lamp.around.speed = lamp.height.speed = 5;
       lamp.aim(LAMP.around, LAMP.height);
-      wake();
+      touch();
     },
-    // The open planet and the sound of a lap come with their places.
-    turnPlanet() {},
-    resetPlanet() {},
+    turnPlanet(turn, tilt) {
+      current().turnPlanet?.(turn, tilt);
+      touch();
+    },
+    resetPlanet() {
+      current().resetPlanet?.();
+      touch();
+    },
+    slide(part) {
+      current().slide?.(part);
+      touch();
+    },
     follow(fraction) {
-      if (fraction === null) return;
-      rig.touch();
+      // The sound stopped: the lap goes on to the nearest photo and rests there.
+      if (fraction === null) {
+        rig.turnLap(0);
+        return touch();
+      }
       const at = photoAt(arenaTracks[view.game].u, fraction);
       rig.lap.target += mod(at - rig.lap.target + PHOTOS / 2, PHOTOS) - PHOTOS / 2;
-      wake();
+      touch();
     },
     dispose() {
       disposed = true;
@@ -309,10 +445,13 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
       canvas.removeEventListener('webglcontextlost', lose);
       input.dispose();
       loop.dispose();
-      pictures?.dispose();
+      places.forEach(place => place.dispose?.());
+      pictures.dispose();
       model.dispose();
       table.geometry.dispose();
       materials.dispose();
+      plates.dispose();
+      backdrop?.dispose();
       grain.dispose();
       renderer?.dispose();
     }

@@ -35,10 +35,11 @@ npm run sync -- --commit fb069d3 --only laps,audio   # só uma parte: scenes, la
 | `public/audio/` | som de uma volta |
 | `public/thumbs/` | miniatura das corridas antigas |
 
-Os astros do Orbitarium vêm de capturas feitas à mão, porque o arquivo não guarda essas imagens:
+Os mapas dos astros do Orbitarium saem do próprio projeto, rodando num navegador sem janela, e o papel do globo sai deles:
 
 ```sh
-node scripts/planets.mjs --captures <pasta>   # gera public/planets/
+node scripts/planet-maps.mjs <runId> <pasta do build do projeto>   # gera public/planets/<runId>/ e src/data/planetPoses.json
+node scripts/globe.mjs                                             # gera public/globe/
 ```
 
 ## Organização

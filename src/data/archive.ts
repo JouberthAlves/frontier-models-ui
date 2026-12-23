@@ -1,7 +1,7 @@
 import raw from './archive.json';
 
 export type Benchmark = 'racing' | 'orbitarium';
-export type Category = 'current' | 'legacy' | 'historical' | 'outdated' | 'non-frontier';
+export type Category = 'current' | 'legacy' | 'historical' | 'outdated' | 'open-weight' | 'non-frontier';
 
 export interface Scene {
   n: number;
@@ -24,7 +24,7 @@ export interface Run {
   scenes?: Scene[];
   /** One lap of sound was found for this run (Racing, current arena). */
   audio?: boolean;
-  /** S1 as a thumbnail (Racing, outside the current arena). */
+  /** Outside the current arena: has a picture in public/thumbs. Racing 16:9 (its scene S1), Orbitarium square. */
   thumb?: boolean;
 }
 
@@ -62,8 +62,8 @@ export const orbitArena = arena('orbitarium');
 /** The two prompts in use today, Racing first: the ones in the drawer. */
 export const promptKeys = [archive.benchmarks.racing.currentPrompt, archive.benchmarks.orbitarium.currentPrompt].filter(key => key !== null);
 
-/** Runs outside the current arenas, in RUNS.json order. */
-export const olderRuns = archive.runs.filter(run => run.category !== 'current');
+/** Runs outside the current arenas: the ones with a picture and then the others, both in RUNS.json order. */
+export const olderRuns = archive.runs.filter(run => run.category !== 'current').sort((a, b) => Number(b.thumb ?? false) - Number(a.thumb ?? false));
 
 const repoUrl = `https://github.com/${archive.repo}`;
 

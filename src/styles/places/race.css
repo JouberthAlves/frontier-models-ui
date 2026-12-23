@@ -1,0 +1,70 @@
+/* An open game: #/corrida/<id>. */
+.race .place-title + p { font-weight: 600; }
+.race > p { font-size: max(1.12 * var(--u), 16px); line-height: 1.35; }
+/* The photo in the hand, between the ways to the ones beside it. */
+.race__photo { display: flex; align-items: center; margin: max(0.9 * var(--u), 8px) 0 0 -14px; font-size: max(1.12 * var(--u), 16px); }
+.race__photo button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 6px; }
+.race__photo p { min-width: 11.2em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.race .actions { margin-top: max(0.7 * var(--u), 8px); }
+.race__links { display: flex; flex-wrap: wrap; gap: 0 max(1.4 * var(--u), 16px); margin-top: max(0.6 * var(--u), 6px); }
+.race .names.is-small { margin-left: -10px; --row: 44px; }
+.race .names.is-small button { padding: 0 12px 0 10px; font-size: max(1.75 * var(--u), 20px); }
+.race .names li[aria-hidden] { position: absolute; }
+.race .link { min-width: 44px; }
+
+/* The scenes, under the print: words on the table, one group after the other. */
+.scenes { position: fixed; display: grid; grid-template-columns: max-content 1fr; left: calc(var(--left) + 32 * var(--u)); right: max(1.8 * var(--u), 14px); bottom: max(1.4 * var(--u), 8px); font-size: max(1.05 * var(--u), 15px); }
+.scenes__group { display: contents; }
+.scenes__group ul { display: flex; flex-wrap: wrap; align-items: center; }
+.scenes__group li { margin: -3px 0; }
+.scenes__name { padding-right: max(0.7 * var(--u), 8px); font-weight: 685; font-stretch: 80%; line-height: 38px; white-space: nowrap; }
+.scenes button { position: relative; height: 44px; padding: 0 max(0.62 * var(--u), 8px); border-radius: 6px; font-weight: 480; line-height: 1; white-space: nowrap; }
+.scenes button[aria-pressed='true'] { font-weight: 560; }
+.scenes__tag { position: absolute; left: 0; top: 7px; height: 30px; border-radius: 6px; background: var(--cream); transition: transform 0.22s var(--glide), width 0.22s var(--glide); }
+.scenes__tag.is-gone { opacity: 0; }
+
+/* The name of a print while there are two: a tag on its corner, turned with it. */
+.print-name { position: absolute; left: 0; top: 0; pointer-events: none; transition: opacity 0.2s; }
+.print-name .tag { position: absolute; left: 1.4%; bottom: 0; translate: 0 50%; box-shadow: 1px 2px 3px #18191859; font-weight: 600; font-stretch: 84%; }
+
+/* Little room under the print: the scenes are one line that slides under the finger. It leaves by the edge of the window,
+   as the rings do: a line cut before it would look like the end. */
+@media (max-aspect-ratio: 1/1), (max-height: 699.98px) {
+  .scenes { display: flex; right: 0; bottom: max(1 * var(--u), 4px); padding-right: 14px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; pointer-events: auto; }
+  .scenes__group { display: flex; flex: none; align-items: center; }
+  .scenes__group ul { flex-wrap: nowrap; }
+  .scenes__group li { margin: 0; }
+  .scenes__group + .scenes__group .scenes__name { padding-left: 8px; }
+}
+@media (max-height: 559.98px) and (min-aspect-ratio: 1/1) {
+  .race .place-title { font-size: max(4.4 * var(--u), 30px); }
+  .race__photo { font-size: 15px; }
+  .race.is-pair .race__links > .link { display: none; }
+  .race__photo p { min-width: 9.8em; }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 739.98px) {
+  .race.is-pair .race__links > .link { display: none; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .race > p { font-size: clamp(16px, 2.4vw, 20px); }
+  .race .place-title { font-size: min(10vw, 5.4svh); }
+  .race .place-title + p { margin-top: 5px; }
+  .race__photo { margin-top: 4px; }
+  .race__links { margin-top: 2px; }
+  .scenes { position: relative; left: 0; right: 0; bottom: 0; order: -1; align-self: stretch; margin: 0 calc(-1 * var(--left)) max(0.6svh, 4px); padding: 0 var(--left); font-size: clamp(16px, 2.3vw, 20px); }
+}
+/* Where there is no room for both, the names take the place of what is about the game. */
+@media (max-aspect-ratio: 1/1), (max-height: 699.98px) {
+  .race.is-choosing > :is(p, .race__photo) { display: none; }
+  .race.is-choosing .compare.is-open { margin-top: 0; }
+}
+@media (max-aspect-ratio: 1/1) {
+  .race.is-choosing > .scenes { display: none; }
+  .race .names.is-small { display: grid; grid-template-columns: repeat(2, max-content); column-gap: 12px; }
+}
+@media (max-height: 559.98px) and (min-aspect-ratio: 1/1) {
+  .race.is-choosing .place-title { position: absolute; clip-path: inset(50%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scenes__tag { transition: none; }
+}

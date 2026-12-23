@@ -3,7 +3,7 @@ import { useI18n } from '../i18n/i18n';
 import { prefersPortrait } from '../lib/motion';
 import { useStore } from '../state/store';
 import type { Frame } from '../studio/types';
-import { Sliders } from './Sliders';
+import { GlobeHandle, LightHandle, RingsHandle } from './Handles';
 import { stage, useLive } from './stage';
 
 const MOVED = 'fm-light';
@@ -24,7 +24,7 @@ function hintSpot({ rings, globe }: Frame) {
   return { x: window.innerWidth - 18, y: Math.min(globe.y + 2.95 * globe.r, name - 14) };
 }
 
-/** The tags that stand by the pieces, and the handles of the pieces for the keyboard. */
+/** The tags that stand by the pieces at the start, their handles for the keyboard, and the light, which is everywhere. */
 export function Pieces() {
   const { t } = useI18n();
   const live = useLive();
@@ -59,7 +59,9 @@ export function Pieces() {
   if (!live) return null;
   return (
     <>
-      <Sliders onLight={forget} />
+      {home && <GlobeHandle />}
+      {home && <RingsHandle />}
+      <LightHandle onLight={forget} />
       {home && (
         <button
           ref={crank}

@@ -14,14 +14,8 @@ export const photoSrc = (runId: string, photo: number) => `${base}/laps/${runId}
 /** ms the lap rests on a photo, or the globe on an open planet, before the large files are fetched. */
 export const REST = 150;
 
-export const planetSrc = (runId: string, body: Body) =>
-  `${base}/planets/${runId}/${body}-${body === 'saturn' ? (compact ? 640 : 1280) : compact ? 512 : 1024}.webp`;
-
-/** What makes a planet turn: its surface map, its light with its glow, the part of the ground that shines more, its slopes and the rings of Saturn. */
+/** The surface of a planet as that author shows it, without light, and the rings of Saturn (scripts/planet-maps.mjs). */
 export const mapSrc = (runId: string, body: Body) => `${base}/planets/${runId}/${body}-map-${compact ? 1024 : 2048}.webp`;
-export const lightSrc = (runId: string, body: Body) => `${base}/planets/${runId}/${body}-light.webp`;
-export const secondSrc = (runId: string, body: Body) => `${base}/planets/${runId}/${body}-second-1024.webp`;
-export const reliefSrc = (runId: string, body: Body) => `${base}/planets/${runId}/${body}-relief.webp`;
 export const ringsSrc = (runId: string) => `${base}/planets/${runId}/saturn-rings.webp`;
 
 export const thumbSrc = (runId: string) => `${base}/thumbs/${runId}.webp`;
@@ -32,6 +26,9 @@ export const coverSrc = (runId: string) => `${base}/covers/${runId}.webp`;
 
 /** The paper of the globe: the Earths of all the authors, one wedge each (scripts/globe.mjs). */
 export const globeSrc = `${base}/globe/earth-${compact ? 1024 : 2048}.webp`;
+
+/** The same paper at twice the size, for the Orbitarium, where the globe fills the picture. Phones do without it. */
+export const fineGlobeSrc = compact ? null : `${base}/globe/earth-4096.webp`;
 
 /** Pictures of the first screen: what the entry waits for. */
 export const firstPictures = [globeSrc, ...racingArena.map(run => lapSrc(run.id))];

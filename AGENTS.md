@@ -79,7 +79,7 @@ Regra em `_spec/spec-v5.md`, item 4: só brilha o que é fonte de luz. `src/dome
 
 1. Atualizar o clone do repo de benchmarks e rodar o sync no commit novo (comandos no `README.md`). Trocar o `DEFAULT_COMMIT` em `scripts/sync.mjs`.
 2. Racing: o sync gera cenas, folha da volta, traçado e som. Gravação muito mais longa que a volta (modelo gravado em máquina lenta) vira uma volta montada com trechos dela (`scripts/lib/sound.mjs`). Se um print tiver contador de FPS gravado, acrescentar a caixa em `OVERLAYS`, no mesmo script.
-3. Orbitarium: capturar os cinco astros do projeto e rodar `scripts/planets.mjs` (o formato está no topo do arquivo). Para o planeta girar na mão, capturar também as voltas de cada astro e rodar `scripts/planet-maps.mjs`.
+3. Orbitarium: dizer em `scripts/lib/planetProjects.mjs` como chegar a cada astro dentro do projeto novo e rodar `scripts/planet-maps.mjs` com a pasta do build dele. Depois escolher a fatia dele na tabela de `scripts/globe.mjs` e rodar.
 4. A quantidade de anéis, gomos, fileiras e lugares do arquivo sai dos dados. Conferir a legibilidade: 7 anéis e 6 gomos foram o que se testou.
 5. Se mudou o pedido atual, atualizar o trecho em `src/data/prompts.ts`. Se há pedido com cena nova, dar nome a ela em `src/data/scenes.ts`.
 

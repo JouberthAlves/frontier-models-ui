@@ -1,0 +1,51 @@
+/* The table from above: #/arquivo. The studio draws the prints; here is the ink on them and beside them. */
+/* Its words lie on the table too: where the table slides they go along. */
+.archive { position: absolute; left: calc(var(--left) + 0.34 * var(--u)); bottom: max(2.6 * var(--u), 14px); width: 31vw; }
+.ui:not(.is-waiting) .archive { animation-delay: 0.6s; }
+.archive h1 { font-size: max(2.9 * var(--u), 24px); font-weight: 735; font-stretch: 74.5%; line-height: 1; letter-spacing: -0.01em; }
+.archive p { margin-top: 0.45em; max-width: 24em; font-size: max(1.2 * var(--u), 16px); line-height: 1.32; }
+
+.prints { position: absolute; inset: 0; }
+.prints > section { display: contents; }
+/* Each one is as large as the page, so that a paper over it can cut it where it covers it. */
+.prints li { position: absolute; inset: 0; }
+.print { position: absolute; left: 0; top: 0; transform-origin: 0 0; text-align: left; }
+/* The hand goes through to the paper in the studio. */
+.ui .print { pointer-events: none; }
+.print__ink { position: absolute; inset: var(--picture) 0 0; display: block; padding: 3px 5px 0; overflow: hidden; font-size: clamp(14px, 1.02 * var(--u), 18px); font-stretch: 74%; font-weight: 450; line-height: 1.1; opacity: var(--ink); }
+.print__ink b { font-weight: 680; }
+/* A slip of paper: nothing but the name, in the middle of its height. */
+.is-slip .print__ink { display: flex; align-items: center; padding: 0 max(4%, 6px); }
+.print:focus-visible { outline-offset: 3px; }
+
+.pile__title { position: absolute; left: 0; top: 0; font-size: clamp(22px, 2.3 * var(--u), 40px); font-weight: 720; font-stretch: 74.5%; line-height: 1.15; letter-spacing: -0.006em; }
+.pile__other { position: absolute; left: 0; top: 0; display: none; align-items: center; gap: 2px; height: 44px; margin-top: -8px; padding: 0 6px; border-radius: 6px; font-size: max(1.4 * var(--u), 17px); font-weight: 650; font-stretch: 76%; white-space: nowrap; }
+[data-parts] .pile__other { display: inline-flex; }
+.pile__note { position: absolute; left: 0; top: 0; display: none; padding-top: 8px; font-size: 16px; line-height: 1.3; }
+
+/* ---------- the one in the hand ---------- */
+.picked { position: absolute; left: 0; top: 0; transform-origin: 0 0; container-type: inline-size; }
+.picked__ink { position: absolute; inset: var(--picture) 3.6% 0; display: flex; flex-direction: column; justify-content: center; gap: clamp(4px, 0.9 * var(--u), 16px); }
+.picked h3 { margin: 0; font-size: clamp(24px, 2.5 * var(--u), 44px); font-weight: 720; font-stretch: 74.5%; line-height: 1; letter-spacing: -0.008em; }
+.picked h3 span { font-weight: 450; }
+.picked__ways { display: flex; align-items: center; gap: max(1.3 * var(--u), 14px); }
+.ink-link { display: inline-flex; align-items: center; min-width: 44px; min-height: 44px; border-radius: 4px; font-size: 17px; font-weight: 620; font-stretch: 88%; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.22em; }
+.picked__ways > :last-child { margin-left: auto; }
+/* A low window has a narrow print in the hand: its ways stay on one line. */
+@container (max-width: 250px) {
+  .picked__ways { gap: 8px; }
+  .picked__ways > .button { padding: 0 10px; font-size: 16px; }
+  .picked__ways > .ink-link { font-size: 16px; font-stretch: 78%; }
+}
+
+/* No studio to draw the papers, nor to be touched. */
+.ui .is-flat .print { pointer-events: auto; }
+.is-flat .print, .is-flat .picked { background: var(--cream); box-shadow: 5px 6px 12px rgb(90 51 3 / 0.45); }
+.is-flat .picked { box-shadow: 18px 24px 44px rgb(90 51 3 / 0.5); }
+.is-flat img { position: absolute; left: 3.6%; top: 0; width: 92.8%; height: var(--picture); padding-top: 3.6%; object-fit: cover; }
+
+@media (max-aspect-ratio: 1/1) {
+  .archive { width: 1px; height: 1px; bottom: 0; overflow: hidden; clip-path: inset(50%); }
+  .pile__title { font-size: clamp(25px, 4.6vw, 40px); }
+  .pile__note { display: block; }
+}

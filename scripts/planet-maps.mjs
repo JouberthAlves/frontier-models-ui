@@ -1,183 +1,227 @@
-#!/usr/bin/env node
-// Turns the captures of a turning planet into the files the dome needs to turn it in the hand:
-//   public/planets/<runId>/<body>-map-{2048,1024}.webp   the surface, equirectangular
-//   public/planets/<runId>/<body>-light.webp             light and haze, which stay on the screen
-//   public/planets/<runId>/<body>-second-1024.webp       only where a body shines on part of its ground
-//   public/planets/<runId>/<body>-relief.webp            only where the ground has relief: slopes to the east above, to the north below
-//   public/planets/<runId>/saturn-rings.webp             lit side, alpha, dark side
-//   src/data/planetPoses.json                            pose of the photo, distance of the eye, shape
+/* global window */
+// The planets of one solar system as printed paper: each body as that project shows it, in full light, laid flat.
+// It runs a copy of the project in a headless browser, takes the draw call that paints the planet and repeats it, with the
+// project's own shader, maps and numbers, over a sheet instead of a globe.
 //
-// Usage: node scripts/planet-maps.mjs --frames <dir> [--out <dir>] [body ...]
-// <dir>/<body>/poses.json says what each frame is. The captures are too big for the repository.
-
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+//   node scripts/planet-maps.mjs <runId> <folder of its build> [--only earth,mars] [--frames <folder>]
+//
+//   public/planets/<runId>/<body>-map-{2048,1024}.webp   lon 0 in the middle, north up
+//   public/planets/<runId>/saturn-rings.webp             inner to outer edge: side of the sun, cover, other side
+//   src/data/planetPoses.json                            which side faces the visitor first, shape, size of the rings
+//
+// --large <folder> also keeps the maps as they are drawn, 4096 px wide: scripts/globe.mjs cuts its large paper from them.
+// --frames also keeps the project's own pictures, as the visitor meets each planet and with the sun behind the camera, with
+// the pose of the planet in each, to compare with the maps. A build is needed: the projects draw on WebGPU or WebGL and
+// load their maps from their own folder. The rest of the network is closed to them.
+import { createRequire } from 'node:module';
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import sharp from 'sharp';
-import { fill } from './lib/planetGrid.mjs';
-import { fitRelief, fitSurface } from './lib/planetGround.mjs';
-import { fitLight } from './lib/planetLight.mjs';
-import { turned } from './lib/planetShape.mjs';
+import { probe } from './lib/planetPage.mjs';
+import { projects as webgpu } from './lib/planetProjects.mjs';
+import { projects as webgl } from './lib/planetProjectsGl.mjs';
+import { develop, developRings, floats } from './lib/planetTone.mjs';
+import { parseArgs, serve } from './shots/lib.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const GRID = 256;
-const FILL = 0.94; // diameter over side in the photo, as scripts/planets.mjs cuts it
+const { chromium } = createRequire(import.meta.url)('playwright');
+
 const BODIES = ['earth', 'moon', 'mars', 'jupiter', 'saturn'];
-// What planets.mjs does to the photo of Saturn: the model has to go through the same.
-const SATURN_TONE = [1.07, -17 / 255];
+/** Drawn at twice the size of the file. */
+const [WIDTH, HEIGHT] = [4096, 2048];
+/** Ground with mountains gets the light a printed map has, from the north-west: straight from above they would vanish. */
+const SLANT = { moon: 0.4, mars: 0.4 };
+/** Longitude that faces the visitor first: the Atlantic, the near side, the great canyon, the red spot. The same in every
+ *  project, so that two of them side by side show the same place; a project that puts these elsewhere has its own `face`.
+ *  The lean of the axis is the one the project shows. */
+const FACE = { earth: -48, moon: 0, mars: -72, jupiter: -38, saturn: 0 };
+const POSES = 'src/data/planetPoses.json';
 
-const args = process.argv.slice(2);
-const option = name => (args.includes(name) ? args.splice(args.indexOf(name), 2)[1] : null);
-const dir = resolve(option('--frames'));
-const out = resolve(option('--out') ?? ROOT);
-const wanted = args.length ? args : BODIES.filter(body => existsSync(join(dir, body, 'poses.json')));
+const [runId, folder] = process.argv.slice(2);
+const args = parseArgs();
+const project = webgpu[runId] ?? webgl[runId];
+if (!project || !folder) throw new Error(`usage: node scripts/planet-maps.mjs <${Object.keys({ ...webgpu, ...webgl }).join(' | ')}> <folder of its build>`);
+const bodies = args.only ? args.only.split(',') : BODIES;
+const out = join('public/planets', runId);
+mkdirSync(out, { recursive: true });
+if (args.frames) mkdirSync(args.frames, { recursive: true });
 
-const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const round = (x, digits = 5) => Number(x.toFixed(digits));
+const started = Date.now();
+const say = text => console.log(`${((Date.now() - started) / 1000).toFixed(0)}s ${text}`);
 
-async function readFrame(path, [gain, lift]) {
-  const { data, info } = await sharp(path).removeAlpha().raw().toBuffer({ resolveWithObject: true });
-  return { width: info.width, height: info.height, data: Float32Array.from(data, v => clamp((v / 255) * gain + lift)) };
-}
-
-/** Grey map of the project itself, 0..1, read as if it were (x, y) of a map `width` wide. */
-async function readMask(path) {
-  const { data, info } = await sharp(path).removeAlpha().greyscale().raw().toBuffer({ resolveWithObject: true });
-  return (x, y, width) => {
-    const i = Math.min(info.width - 1, Math.floor((x / width) * info.width));
-    const j = Math.min(info.height - 1, Math.floor((y / (width / 2)) * info.height));
-    return data[j * info.width + i] / 255;
-  };
-}
-
-const webp = (bytes, width, height, options) => sharp(bytes, { raw: { width, height, channels: 3 } }).webp({ effort: 6, ...options });
-
-/** Panels side by side, 0..1. The rounding error goes to a fine noise: a slow gradient in 8 bits shows steps. */
-function panels(list, path) {
-  const width = GRID * list.length;
-  const bytes = Buffer.alloc(width * GRID * 3);
-  let seed = 7;
-  const noise = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  list.forEach((planes, p) => {
-    for (let c = 0; c < GRID * GRID; c++)
-      for (let k = 0; k < 3; k++) {
-        const value = clamp(planes[k][c]) * 255;
-        const whole = Math.floor(value);
-        const at = (Math.floor(c / GRID) * width + p * GRID + (c % GRID)) * 3 + k;
-        bytes[at] = Math.min(255, whole + (value - whole > noise() ? 1 : 0));
-      }
+/** Opens the project alone in a browser, with the changes it asks for in its own files. */
+async function open() {
+  const root = resolve(folder);
+  const server = await serve(root);
+  const browser = await chromium.launch({
+    args: ['--enable-unsafe-webgpu', '--use-webgpu-adapter=swiftshader', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--mute-audio']
   });
-  return webp(bytes, width, GRID, { lossless: true }).toFile(path);
+  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+  page.setDefaultTimeout(300_000);
+  page.on('pageerror', error => say(`page error: ${error.message.slice(0, 300)}`));
+  await page.route('**/*', async route => {
+    const url = route.request().url();
+    if (/^(data|blob):/.test(url)) return route.continue();
+    if (!url.startsWith(server.url)) return route.abort();
+    const path = join(root, decodeURIComponent(new URL(url).pathname));
+    const shrunk = (width, height) => {
+      const image = sharp(path, { limitInputPixels: false }).resize(width, height, { fit: 'fill' });
+      return (path.endsWith('.png') ? image.png() : path.endsWith('.jpg') ? image.jpeg({ quality: 98 }) : image.webp({ quality: 98 })).toBuffer();
+    };
+    const body = await project.edit?.(path, { text: () => readFileSync(path, 'utf8'), shrunk });
+    return body ? route.fulfill({ body, contentType: path.endsWith('.js') ? 'text/javascript' : `image/${path.split('.').pop().replace('jpg', 'jpeg')}` }) : route.continue();
+  });
+  if (runId in webgpu) await page.addInitScript(probe);
+  await page.goto(server.url + (project.path ?? '/'), { waitUntil: 'commit' });
+  return { page, close: () => browser.close().then(server.close) };
 }
 
-/** Outside the disc there is only sky: what the project draws there, faded as in the photo. The light goes on a
- *  little past the limb, so the edge of the disc never reads half black. */
-function finish(fit, shape, rim) {
-  const beyond = Uint8Array.from(fit.seen);
-  const far = c => Math.hypot((c % GRID) + 0.5 - GRID / 2, Math.floor(c / GRID) + 0.5 - GRID / 2) / (GRID / 2) / shape.fill;
-  for (let c = 0; c < beyond.length; c++) if (far(c) > 1) beyond[c] = 0;
-  const inside = Uint8Array.from(beyond);
-  const known = Uint8Array.from(fit.sky.n, (n, c) => (n > 0 && far(c) > 1 ? 1 : 0));
-  const sky = fit.sky.sum.map(plane => plane.map((v, c) => (known[c] ? v / fit.sky.n[c] : 0)));
-  fill(sky, known, GRID, GRID, false);
-  fill([...fit.L, ...(fit.second ? fit.G : [])], beyond, GRID, GRID, false);
-  for (let c = 0; c < inside.length; c++) {
-    if (inside[c]) continue;
-    const near = clamp((1.045 - far(c)) / 0.02);
-    const fade = clamp((rim - (far(c) * shape.fill) / FILL) / (rim - 1));
-    for (let k = 0; k < 3; k++) {
-      fit.L[k][c] *= near;
-      fit.G[k][c] *= near;
-      fit.S[k][c] = sky[k][c] * fade;
+/** Raw rows of a graphics card, as a picture. */
+async function savePicture({ width, height, row, data, format }, file) {
+  const from = Buffer.from(data, 'base64');
+  const pixels = Buffer.alloc(width * height * 3);
+  const order = format.startsWith('bgra') ? [2, 1, 0] : [0, 1, 2];
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) order.forEach((k, i) => { pixels[(y * width + x) * 3 + i] = from[y * row + x * 4 + k]; });
+  }
+  await sharp(pixels, { raw: { width, height, channels: 3 } }).png({ compressionLevel: 4 }).toFile(file);
+}
+
+/** Near the poles a row of the map goes around a small circle, and what differs from one point to the next is finer than
+ *  anything there is up or down: on a globe it would be a star of streaks. Each row keeps as much as its circle can hold. */
+function calmPoles({ data, info: { width, height } }) {
+  const row = new Float32Array(width * 3);
+  for (let y = 0; y < height; y += 1) {
+    const span = Math.min(width, Math.floor(1 / Math.cos(((y + 0.5) / height - 0.5) * Math.PI)));
+    // Twice: once would leave the edges of a box. An even box has no middle: the second leans the other way.
+    for (let pass = 0; span > 1 && pass < 2; pass += 1) {
+      const from = y * width * 3;
+      const before = (span - pass) >> 1;
+      for (let k = 0; k < 3; k += 1) {
+        const at = x => data[from + ((x + width) % width) * 3 + k];
+        let sum = 0;
+        for (let x = 0; x < span; x += 1) sum += at(x - before);
+        for (let x = 0; x < width; x += 1) {
+          row[x * 3 + k] = sum / span;
+          sum += at(x + span - before) - at(x - before);
+        }
+      }
+      for (let i = 0; i < row.length; i += 1) data[from + i] = Math.round(row[i]);
     }
   }
 }
 
-/** Slopes as grey, 0.5 = flat, the two halves one above the other. Returns the slope that white stands for. */
-async function writeRelief({ east, north }, width, path) {
-  const sizes = Float32Array.from([...east, ...north], Math.abs).sort();
-  const most = Math.max(0.05, sizes[Math.floor(sizes.length * 0.9985)]);
-  const bytes = Buffer.alloc(east.length * 2);
-  for (let t = 0; t < east.length; t++) {
-    bytes[t] = Math.round(clamp(0.5 + (east[t] / most) * 0.5) * 255);
-    bytes[east.length + t] = Math.round(clamp(0.5 + (north[t] / most) * 0.5) * 255);
+async function saveMap(name, map) {
+  calmPoles(map);
+  if (args.large) {
+    mkdirSync(args.large, { recursive: true });
+    await sharp(map.data, { raw: map.info }).png({ compressionLevel: 4 }).toFile(join(args.large, `${runId}-${name}.png`));
   }
-  const { size } = await sharp(bytes, { raw: { width, height: width, channels: 1 } }).toColourspace('srgb').webp({ quality: 80, effort: 6 }).toFile(path);
-  return { most, size };
+  // The date line is not an edge: the map goes on at the other side while it shrinks.
+  const wrap = WIDTH / 32;
+  const wide = await sharp(map.data, { raw: map.info }).extend({ left: wrap, right: wrap, extendWith: 'repeat' }).raw().toBuffer({ resolveWithObject: true });
+  for (const [width, quality] of [[2048, 88], [1024, 86]]) {
+    const side = width / 32;
+    const small = await sharp(wide.data, { raw: wide.info })
+      .resize(width + 2 * side, width / 2, { fit: 'fill', kernel: 'lanczos3' })
+      .toBuffer({ resolveWithObject: true });
+    const file = join(out, `${name}-map-${width}.webp`);
+    await sharp(small.data, { raw: small.info })
+      .extract({ left: side, top: 0, width, height: width / 2 })
+      .webp({ quality, smartSubsample: true, effort: 6 })
+      .toFile(file);
+    say(`${file} ${Math.round(statSync(file).size / 1024)} KB`);
+  }
 }
 
-async function rings(from, to, sky) {
-  const { inner, outer, lit, dark, alpha, shadowOnRings, shadowOnGlobe, evenShadow, litBy, darkBy } = JSON.parse(readFileSync(from, 'utf8'));
-  const [gain, lift] = SATURN_TONE;
-  const width = 1024;
-  const row = (values, x, k) => {
-    // mean of the part of the profile this pixel covers
-    const [a, b] = [Math.floor((x / width) * values.length), Math.max(Math.floor((x / width) * values.length) + 1, Math.floor(((x + 1) / width) * values.length))];
-    let sum = 0;
-    for (let i = a; i < b; i++) sum += k === undefined ? values[i] : values[i][k];
-    return sum / (b - a);
-  };
-  const bytes = Buffer.alloc(width * 3 * 3);
-  for (let x = 0; x < width; x++) {
-    const a = clamp(row(alpha, x));
-    // The photo went darker after the ring was laid over the sky of the project; here it is laid over black.
-    const shown = (side, k) => (a > 0.004 ? clamp((clamp((row(side, x, k) * a + (1 - a) * sky[k]) * gain + lift)) / a) : 0);
-    for (let k = 0; k < 3; k++) {
-      bytes[x * 3 + k] = Math.round(shown(lit, k) * 255);
-      bytes[(width + x) * 3 + k] = Math.round(a * 255);
-      bytes[(2 * width + x) * 3 + k] = Math.round(shown(dark ?? lit, k) * 255);
+/** Planet to view, 3 x 3, row major, from its north on the screen and the longitude that faces the visitor. */
+function standing(north, longitude) {
+  const unit = v => v.map(x => x / Math.hypot(...v));
+  const [x, y, z] = north;
+  const front = unit([-x * z, -y * z, 1 - z * z]);
+  const side = [y * front[2] - z * front[1], z * front[0] - x * front[2], x * front[1] - y * front[0]];
+  const [c, s] = [Math.cos((longitude * Math.PI) / 180), Math.sin((longitude * Math.PI) / 180)];
+  return [0, 1, 2].flatMap(k => [front[k] * s + side[k] * c, north[k], front[k] * c - side[k] * s]);
+}
+
+function savePose(name, { pose, flat }, rings) {
+  const all = JSON.parse(readFileSync(POSES, 'utf8'));
+  const round = v => Number(v.toFixed(5)) || 0;
+  const north = [pose[1], pose[4], pose[7]];
+  // The projects show the side of the rings that the sun is on, over or under them. In the studio it is always over.
+  if (rings) north[2] = Math.abs(north[2]);
+  all[runId] = {
+    ...all[runId],
+    [name]: {
+      pose: standing(north, project.face?.[name] ?? FACE[name]).map(round),
+      ...(flat < 0.9999 && { flat: round(flat) }),
+      ...(rings && { rings: { inner: round(rings[0]), outer: round(rings[1]) } })
     }
-  }
-  await webp(bytes, width, 3, { lossless: true }).toFile(to);
-  return { inner, outer, shadowOnRings, shadowOnGlobe, ...(evenShadow && { evenShadow }), ...(litBy && { litBy }), ...(darkBy && { darkBy }) };
-}
-
-async function make(body) {
-  const started = Date.now();
-  const from = join(dir, body);
-  const pose = JSON.parse(readFileSync(join(from, 'poses.json'), 'utf8'));
-  const to = join(out, 'public', 'planets', pose.runId);
-  mkdirSync(to, { recursive: true });
-  const saturn = body === 'saturn';
-  const shape = { distance: pose.distance, reach: Math.sqrt(pose.distance ** 2 - 1), flat: pose.flat ?? 1, cx: pose.cx, cy: pose.cy, r: pose.r, fill: pose.fill ?? FILL };
-  const frames = await Promise.all(
-    pose.frames
-      .filter(frame => !frame.heldout)
-      .map(async frame => ({ ...(await readFrame(join(from, frame.file), saturn ? SATURN_TONE : [1, 0])), R: turned(pose.pose, frame.turn, frame.tilt), weight: frame.weight ?? 1 }))
-  );
-  const second = pose.second ? await readMask(join(from, pose.second)) : null;
-  const fit = fitLight(frames, shape, { grid: GRID, second, ...pose.fit });
-  finish(fit, shape, pose.rim ?? 1.055);
-
-  const width = 2048;
-  const secondAt = second && Float32Array.from({ length: (width * width) / 2 }, (_, i) => second((i % width) + 0.5, Math.floor(i / width) + 0.5, width));
-  const relief = pose.relief ? fitRelief(frames, shape, { ...fit, grid: GRID, width }) : null;
-  const surface = fitSurface(frames, shape, { ...fit, grid: GRID, width, secondAt, relief });
-  const bytes = Buffer.alloc((width * width * 3) / 2);
-  for (let k = 0; k < 3; k++) for (let t = 0; t < bytes.length / 3; t++) bytes[t * 3 + k] = Math.round(surface.A[k][t] * 255);
-  const map = webp(bytes, width, width / 2, { quality: pose.quality ?? 82, smartSubsample: true });
-  const files = [await map.toFile(join(to, `${body}-map-2048.webp`)), await webp(bytes, width, width / 2, { quality: 80, smartSubsample: true }).resize(width / 2, width / 4, { kernel: 'lanczos3' }).toFile(join(to, `${body}-map-1024.webp`))];
-  const half = fit.L.map(plane => plane.map(v => v / 2));
-  files.push(await panels(second ? [half, fit.S, fit.G] : [half, fit.S], join(to, `${body}-light.webp`)));
-  if (second) files.push(await sharp(join(from, pose.second)).removeAlpha().greyscale().resize(1024, 512).webp({ quality: 80, effort: 6 }).toFile(join(to, `${body}-second-1024.webp`)));
-  const slopes = relief && (await writeRelief(relief, width, join(to, `${body}-relief.webp`)));
-  if (slopes) files.push(slopes);
-
-  const store = join(out, 'src', 'data', 'planetPoses.json');
-  const poses = existsSync(store) ? JSON.parse(readFileSync(store, 'utf8')) : {};
-  poses[pose.runId] ??= {};
-  poses[pose.runId][body] = {
-    pose: pose.pose.map(v => round(v)),
-    distance: round(pose.distance),
-    ...(shape.fill !== FILL && { fill: round(shape.fill) }),
-    ...(shape.flat !== 1 && { flat: round(shape.flat) }),
-    ...(second && { second: true }),
-    ...(slopes && { relief: round(slopes.most, 3) }),
-    ...(saturn && { sun: pose.sun.map(v => round(v)), rings: await rings(join(from, 'rings.json'), join(to, 'saturn-rings.webp'), pose.sky ?? [0, 0, 0]) })
   };
-  mkdirSync(dirname(store), { recursive: true });
-  writeFileSync(store, `${JSON.stringify(poses, null, 2).replace(/\[[^[\]]*\]/g, list => list.replace(/\s+/g, ' ').replace('[ ', '[').replace(' ]', ']'))}\n`);
-  console.log(`${pose.runId} ${body}  ${files.map(f => `${Math.round(f.size / 1024)} KB`).join(' + ')}  blind ${(surface.blind * 100).toFixed(2)}%  ${((Date.now() - started) / 1000).toFixed(0)} s`);
+  const text = JSON.stringify(all, null, 2).replace(/\[\s+([^\]]+?)\s+\]/g, (_, list) => `[${list.replace(/\s+/g, ' ')}]`);
+  writeFileSync(POSES, `${text}\n`);
 }
 
-for (const body of wanted) await make(body);
+async function fromWebgpu(page) {
+  // The page only draws when it is told to: while it loads, somebody has to.
+  const pump = setInterval(() => page.evaluate(() => window.seen?.step(1)).catch(() => {}), 400);
+  await page.waitForFunction(project.ready, null, { polling: 300 });
+  clearInterval(pump);
+  await page.evaluate(project.prepare);
+  say('ready');
+  const again = async ({ draw, instance, skin }, sheet, parts) => {
+    const code = skin(await page.evaluate(d => window.seen.code(d), draw), sheet);
+    return floats(await page.evaluate(o => window.seen.flat(o), { draw, instance, code, width: sheet.width, height: sheet.height, parts }));
+  };
+  for (const name of bodies) {
+    await page.evaluate(project.visit, name);
+    const place = await page.evaluate(project.where, name);
+    const about = project.about && (await page.evaluate(project.about, name));
+    const exposure = await page.evaluate(project.exposure);
+    if (args.frames) {
+      await savePicture(await page.evaluate(() => window.seen.frame()), join(args.frames, `${name}.png`));
+      writeFileSync(join(args.frames, `${name}.json`), JSON.stringify(place));
+    }
+    let map = null;
+    for (const layer of project.ground(name, about)) {
+      const got = await again(layer, { width: WIDTH, height: HEIGHT, slant: SLANT[name] ?? 0 }, 16);
+      if (!layer.over) map = got;
+      else for (let i = 0; i < map.data.length; i += 4) for (let k = 0; k < 3; k += 1) map.data[i + k] = map.data[i + k] * (1 - got.data[i + 3]) + got.data[i + k];
+    }
+    await saveMap(name, develop(map, project.tone, exposure));
+    let rings = null;
+    if (name === 'saturn') {
+      const strip = developRings(await again(project.rings(about), { width: 1024, height: 2 }, 1), project.tone, exposure);
+      await sharp(strip.data, { raw: strip.info }).webp({ lossless: true }).toFile(join(out, 'saturn-rings.webp'));
+      rings = await page.evaluate(project.ringSize);
+    }
+    savePose(name, place, rings);
+    if (args.frames) {
+      await page.evaluate(project.noon, name);
+      await savePicture(await page.evaluate(() => window.seen.frame()), join(args.frames, `${name}-noon.png`));
+      writeFileSync(join(args.frames, `${name}-noon.json`), JSON.stringify(await page.evaluate(project.where, name)));
+    }
+    say(name);
+  }
+}
+
+/** How far these two lean, their shape and their rings were measured once, on their own pictures. */
+async function fromWebgl(page) {
+  const known = JSON.parse(readFileSync(POSES, 'utf8'))[runId];
+  await project.prepare?.(page);
+  await page.waitForFunction(project.ready, null, { polling: 500 });
+  for (const name of bodies) {
+    await page.evaluate(project.visit, name);
+    const png = await page.evaluate(project.sheet, [name, WIDTH, HEIGHT, SLANT[name] ?? 0]);
+    await saveMap(name, await sharp(Buffer.from(png, 'base64')).removeAlpha().raw().toBuffer({ resolveWithObject: true }));
+    const { pose, flat = 1, rings } = known[name];
+    savePose(name, { pose, flat }, rings && [rings.inner, rings.outer]);
+    say(name);
+  }
+}
+
+const { page, close } = await open();
+try {
+  await (runId in webgpu ? fromWebgpu : fromWebgl)(page);
+} finally {
+  await close();
+}

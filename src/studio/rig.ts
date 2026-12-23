@@ -1,7 +1,8 @@
-import { clamp01, mod, settle, spring, stepSpring, type Spring } from '../lib/math';
-import { CRANK, LEAN, PHOTOS, RINGS, WEDGE } from './measures';
-import { turnTo, type Pose } from './model';
-import type { Section, Target, View } from './types';
+import { clamp01, mod, type Spring } from '../lib/math';
+import { CRANK, PHOTOS, RINGS, WEDGE } from './measures';
+import { turnTo, type Pose } from './pose';
+import type { Springs } from './springs';
+import type { Target } from './types';
 
 /** Speeds of the springs: in the hand a piece drags behind a little, let go it runs on for about a second. */
 const HELD = 15;
@@ -10,64 +11,39 @@ const SENT = 5.5;
 
 /** The model at rest turns very slowly: the globe once in 2 minutes, the rings the other way once in 4. */
 const IDLE = { after: 6, during: 120, ramp: 2, globe: (Math.PI * 2) / 120, lap: PHOTOS / 240 };
-/** Photos a second while the menu points at the racing games. */
-const WHIRL = 1.5;
 /** One turn of the crank: photos of the rings, and radians of the globe the other way. */
 const GEAR = { lap: PHOTOS / 5, globe: Math.PI / 6 };
+/** What a piece does under the pointer. */
+const ANSWER = { ring: 0.03, drawer: 0.05 };
 
-const ANSWER = { lift: 0.075, raise: 0.1, drawer: 0.2, point: { ring: 0.03, drawer: 0.05 } };
+/** What the hand moves in every place: globe, rings and crank, and the small answer of a piece that is pointed at. */
+export function createRig(springs: Springs, reduced: () => boolean) {
+  const globe = springs.make(0, SENT);
+  const lap = springs.make(0, SENT);
+  const crank = springs.make(CRANK.rest, SENT);
+  const drawer = springs.make(0, 7);
+  const grip = { crank: springs.make(0, 12), drawer: springs.make(0, 12) };
+  const raised = Array.from({ length: RINGS }, () => springs.make(0, 11));
 
-/** What moves in the model, all of it on critically damped springs: nothing bounces, and nothing stops short. */
-export function createRig(reduced: () => boolean) {
-  const globe = spring(0, SENT);
-  const lap = spring(0, SENT);
-  const crank = spring(CRANK.rest, SENT);
-  const lift = spring(0, 7);
-  const drawer = spring(0, 7);
-  const whirl = spring(0, 3);
-  const raise = spring(0, 4);
-  const grip = { crank: spring(0, 12), drawer: spring(0, 12) };
-  const raised = Array.from({ length: RINGS }, () => spring(0, 11));
-  const springs = [globe, lap, crank, lift, drawer, whirl, raise, grip.crank, grip.drawer, ...raised];
-  const pose: Pose = { lean: LEAN, globe: 0, lap: 0, crank: 0, lift: 0, raised: Array<number>(RINGS).fill(0), drawer: 0 };
-
-  let hint: Section | null = null;
-  let pointed: Target | null = null;
   let quiet = 0;
   let held = false;
 
-  /** Moves a spring and its target together: a drift, not a push. */
-  const carry = (s: Spring, by: number) => {
-    s.x += by;
-    s.target += by;
-  };
   const send = (s: Spring, target: number) => {
     s.speed = SENT;
     s.target = target;
   };
-  function answer() {
-    const ring = pointed?.kind === 'ring' ? pointed.index : -1;
-    const overDrawer = pointed?.kind === 'drawer';
-    raised.forEach((s, i) => {
-      s.target = i === ring ? ANSWER.point.ring : 0;
-    });
-    grip.crank.target = pointed?.kind === 'crank' ? 1 : 0;
-    grip.drawer.target = overDrawer ? 1 : 0;
-    lift.target = hint === 'racing' ? ANSWER.lift : 0;
-    whirl.target = hint === 'racing' && !reduced() ? 1 : 0;
-    raise.target = hint === 'archive' ? ANSWER.raise : 0;
-    drawer.target = hint === 'prompts' ? ANSWER.drawer : overDrawer ? ANSWER.point.drawer : 0;
-  }
 
   const rig = {
     globe,
     lap,
     crank,
-    pose,
-    /** Radians the camera goes up while the menu points at the archive. */
-    raise,
     grip,
-    /** Seconds since the last touch: the page and the hand reset it. */
+    /** Moves a spring and its target together: a drift, not a push. */
+    carry(s: Spring, by: number) {
+      s.x += by;
+      s.target += by;
+    },
+    /** Something touched the model: it does not turn by itself for a while. */
     touch() {
       quiet = 0;
     },
@@ -88,6 +64,10 @@ export function createRig(reduced: () => boolean) {
       const turn = turnTo(wedge);
       send(globe, turn + Math.round((globe.x - turn) / (Math.PI * 2)) * Math.PI * 2);
     },
+    /** The globe goes on by so many wedges. */
+    turnWedges(count: number) {
+      send(globe, globe.target + count * WEDGE);
+    },
     turnLap(photos: number) {
       send(lap, Math.round(lap.target + photos));
     },
@@ -100,52 +80,39 @@ export function createRig(reduced: () => boolean) {
     crankSpeed(speed: 'held' | 'loose' | 'sent') {
       for (const s of [crank, lap, globe]) s.speed = { held: HELD, loose: LOOSE, sent: SENT }[speed];
     },
-    hint(next: Section | null) {
-      if (next === hint) return;
-      if (next === 'orbitarium') send(globe, globe.target - WEDGE);
-      hint = next;
-      quiet = 0;
-      answer();
+    point(target: Target | null) {
+      raised.forEach((s, i) => {
+        s.target = target?.kind === 'ring' && target.index === i ? ANSWER.ring : 0;
+      });
+      const overDrawer = target?.kind === 'drawer';
+      grip.crank.target = target?.kind === 'crank' ? 1 : 0;
+      grip.drawer.target = overDrawer ? 1 : 0;
+      drawer.target = overDrawer ? ANSWER.drawer : 0;
     },
-    point(next: Target | null) {
-      pointed = next;
-      answer();
-    },
-    visit(view: View) {
-      hint = null;
-      if (view.place === 'orbitarium' || view.place === 'author') rig.face(view.author);
-      quiet = 0;
-      answer();
-    },
-    /** Nothing travels: the next frame shows everything in its place. */
-    settle() {
-      springs.forEach(settle);
-    },
-    /** Advances everything. `idle`: the place lets the model turn by itself. Says whether something still moves. */
+    /** Turns the model by itself, where the place lets it (`idle`). Says whether it does. */
     step(dt: number, idle: boolean): boolean {
-      let moving = false;
-      for (const s of springs) if (s.x !== s.target || s.v) moving = stepSpring(s, dt) || moving;
-      if (whirl.x > 0) carry(lap, whirl.x * WHIRL * dt);
       quiet = held ? 0 : quiet + dt;
       const drifting = idle && !held && !reduced() && quiet > IDLE.after && quiet < IDLE.after + IDLE.during;
       if (drifting) {
         const t = quiet - IDLE.after;
         const rate = clamp01(t / IDLE.ramp) * clamp01((IDLE.during - t) / IDLE.ramp);
-        carry(globe, IDLE.globe * rate * dt);
-        carry(lap, IDLE.lap * rate * dt);
+        rig.carry(globe, IDLE.globe * rate * dt);
+        rig.carry(lap, IDLE.lap * rate * dt);
       }
+      return held || drifting;
+    },
+    /** What the hand did, over the model at rest. The places come after it. */
+    write(pose: Pose) {
       pose.globe = globe.x;
       pose.lap = lap.x;
       pose.crank = crank.x;
-      pose.lift = lift.x;
       pose.drawer = drawer.x;
       raised.forEach((s, i) => {
-        pose.raised[i] = s.x;
+        pose.rings[i].height += s.x;
       });
-      return moving || held || drifting || whirl.x > 0;
     },
     /** Seconds until the model starts to turn by itself: a studio that stopped drawing has to wake up for it. */
-    untilIdle: () => (reduced() ? Infinity : quiet < IDLE.after ? IDLE.after - quiet : Infinity),
+    untilIdle: () => (reduced() || quiet >= IDLE.after ? Infinity : IDLE.after - quiet),
     /** Time that passed while nothing was drawn. */
     rest(seconds: number) {
       quiet += seconds;

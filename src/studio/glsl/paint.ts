@@ -12,9 +12,15 @@ uniform float uMirror;   // how much of the studio shows in it
 uniform float uRoom;     // how much it catches of the light that comes from everywhere: the room and the window
 uniform float uPowder;   // height of the grain of a powder coat
 uniform float uGrip;     // 1: the piece answers to the hand
+#ifdef FULL
+uniform float uSwept;    // 1: a rib of the globe, gone once the moving one passed over it
+#endif
 uniform float uHollow;   // 1: the side of the base, with the hole of the drawer. 2: its front, with the slot
 
 void main() {
+#ifdef FULL
+  if (uSwept > .5 && peelAngle(vAt) < uPeel) discard;
+#endif
   vec3 n = normalize(vNormal);
   vec3 view = normalize(cameraPosition - vAt);
   if (dot(n, view) < 0.) n = -n;

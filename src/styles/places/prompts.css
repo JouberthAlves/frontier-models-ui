@@ -1,0 +1,72 @@
+/* The sheets of the drawer: #/pedidos. The studio draws the paper; here is what is printed on it. */
+:root {
+  /* What shows of the sheet behind, with its name: the same as `peekOf` in studio/places/prompts.ts. */
+  --peek: max(3.6 * var(--u), 44px);
+  --sheet-top: calc(var(--line) + 22px + max(1.5 * var(--u), 4px) + var(--peek));
+  --sheet-w: max(43 * var(--u), min(47vw, 560px));
+  --sheet-h: min(100% - var(--sheet-top) - max(2.4 * var(--u), 10px), 1.37 * var(--sheet-w));
+}
+.sheet-place { position: absolute; left: var(--left); top: var(--sheet-top); width: var(--sheet-w); height: var(--sheet-h); }
+.sheet-layer { position: absolute; inset: 0; }
+.sheet { position: absolute; left: 0; top: 0; width: var(--sheet-w); height: var(--sheet-h); transform-origin: 0 0; display: flex; flex-direction: column; overflow: hidden; container: sheet / size; }
+.is-moving > .sheet { will-change: transform; }
+.sheet[data-front='true'] { overflow-y: auto; pointer-events: auto; user-select: text; -webkit-user-select: text; }
+/* Where the text is longer than the paper it fades out at the edge: in the margin, if there is no more of it. */
+.sheet { -webkit-mask-image: linear-gradient(#000 calc(100% - 30px), transparent calc(100% - 4px)); mask-image: linear-gradient(#000 calc(100% - 30px), transparent calc(100% - 4px)); }
+
+/* As far from the edge as fits in what shows of it. */
+.sheet__name { flex: none; height: var(--peek); padding-left: 7.4cqw; font-size: max(1.75 * var(--u), 18px); font-weight: 735; font-stretch: 74.5%; line-height: calc(var(--peek) * 1.08); letter-spacing: -0.006em; white-space: nowrap; }
+.sheet__name button { height: 100%; margin: 0 -12px; padding: 0 12px; border-radius: 6px; font-stretch: inherit; letter-spacing: inherit; line-height: inherit; }
+
+.sheet__body { flex: 1 0 auto; display: grid; align-content: space-between; gap: 1.5cqh; padding: 1.4cqw 7.4cqw 3.4cqh; font-size: clamp(16px, min(2.6cqw, 2.2cqh), 21px); line-height: 1.34; }
+.sheet__excerpt { font-size: min(6.9cqw, 5.7cqh); font-weight: 640; font-stretch: 77%; line-height: 1.07; letter-spacing: -0.012em; text-wrap: pretty; }
+.sheet a { color: inherit; }
+.sheet__excerpt a { border-radius: 4px; text-decoration-thickness: 0.075em; text-underline-offset: 0.13em; text-decoration-skip-ink: none; }
+.sheet__excerpt a:hover { background: var(--ink); color: var(--cream); box-shadow: 0 0 0 0.09em var(--ink); text-decoration-color: transparent; }
+.sheet__original { margin-top: 1em; max-width: 34em; }
+.sheet__original b { display: block; }
+.sheet b, .sheet h3, .sheet dt { font-weight: 680; }
+.sheet h3 { margin: 0; font-size: inherit; }
+.sheet h3 span { font-weight: 430; }
+.sheet dl { margin: 0.2em 0 0; }
+.sheet dl > div { display: grid; grid-template-columns: 3.1em 1fr; }
+.sheet dd { margin: 0; }
+.sheet dd span { display: inline-block; }
+.sheet dl + p { margin-top: 0.4em; }
+.sheet__whole { display: inline-flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 0 0.6em; min-height: 44px; margin: 0.35em 0; text-decoration: none; }
+.sheet__whole b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 0.2em; }
+.sheet ul { display: flex; flex-wrap: wrap; gap: 0 clamp(1px, 2.6cqw - 8px, 14px); margin: 0 -0.25em; }
+.sheet li a { display: grid; align-content: center; min-width: 44px; min-height: 44px; padding: 0 0.25em; line-height: 1.2; text-decoration: none; }
+.sheet li b { justify-self: start; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 0.18em; }
+.sheet li a > span:not(.hidden) { font-size: max(0.88em, 14px); }
+
+/* A low window: the sheet lies on its long side, and what is said about the text stands beside it. */
+@media (min-aspect-ratio: 1/1) and (max-height: 719.98px), (min-aspect-ratio: 7/5) and (max-height: 839.98px) {
+  :root { --sheet-w: min(64 * var(--u), 57vw); }
+  .sheet__name { padding-left: 5cqw; }
+  .sheet__body { grid-template: auto auto / minmax(0, 1.7fr) minmax(0, 1fr); gap: 2.4cqh 5cqw; padding: 1.4cqw 5cqw 4cqh; font-size: clamp(16px, 1.95cqw, 18px); }
+  .sheet__excerpt { font-size: max(min(4.8cqw, 6.8cqh), 19px); }
+  .sheet__others { grid-column: 1 / -1; }
+  .sheet dl > div { grid-template-columns: 2.5em 1fr; }
+  .sheet dd span { display: inline; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 479.98px) {
+  :root { --sheet-w: 63vw; }
+}
+/* Upright: the model stands small behind, and the sheet takes the rest. */
+@media (max-aspect-ratio: 1/1) {
+  :root {
+    --sheet-top: calc(var(--line) + 22px + clamp(60px, 11svh, 260px) + var(--peek));
+    --sheet-w: calc(100% - 2 * max(2.6vw, 10px));
+    --sheet-h: calc(100% - var(--sheet-top) - var(--strip) - max(1.2svh, 8px));
+  }
+  .sheet-place { left: max(2.6vw, 10px); }
+  .sheet__name { padding-left: 5.6cqw; font-size: clamp(18px, 3.4vw, 28px); }
+  .sheet__body { padding: 1cqw 5.6cqw max(3cqh, 26px); font-size: clamp(16px, 2.5cqw, 21px); }
+  .sheet__excerpt { font-size: min(6.5cqw, 5.6cqh); }
+  .sheet__original { margin-top: 0.7em; }
+  .sheet__whole { margin: 0; }
+}
+
+/* No studio to draw the paper. */
+.is-flat .sheet { background: var(--cream); box-shadow: 14px 18px 30px rgb(90 51 3 / 0.45); }

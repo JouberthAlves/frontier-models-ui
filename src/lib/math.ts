@@ -5,6 +5,11 @@ export const mod = (n: number, m: number) => ((n % m) + m) % m;
 export const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 export const clamp01 = (n: number) => clamp(n, 0, 1);
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+/** 0 to 1 with soft ends, and nothing outside. */
+export const smooth = (t: number) => {
+  const x = clamp01(t);
+  return x * x * (3 - 2 * x);
+};
 export const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /** Critically damped spring, exact solution: settles without bouncing whatever the frame time. */

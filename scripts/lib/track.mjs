@@ -69,6 +69,10 @@ function zoneStarts(json, points, len, at) {
     // Z1 is split around the start line: starts at the 5th entry, one lap earlier.
     return [at(zones[4].u0) - 1, ...zones.slice(1, 4).map(z => at(z.u0))];
   }
+  if (zones[0].from !== undefined) {
+    // Z1 may start before the start line: one lap earlier.
+    return zones.map(({ from }, i) => at(from) - (i === 0 && from > zones[1].from ? 1 : 0));
+  }
   return zones.map(z => {
     if (typeof z === 'number') return at(z);
     if (Array.isArray(z)) return at(z[1]);

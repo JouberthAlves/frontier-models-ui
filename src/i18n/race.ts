@@ -1,0 +1,28 @@
+/** Texts of an open game (#/corrida/<id>). */
+export const pt = {
+  play: 'Jogar',
+  listen: 'Ouvir a volta',
+  pause: 'Pausar o som',
+  pass: 'Passar as fotos da volta',
+  previousPhoto: 'Foto anterior',
+  nextPhoto: 'Próxima foto',
+  previousScene: 'Cena anterior',
+  nextScene: 'Próxima cena',
+  scenes: 'Cenas',
+  day: 'Fim da tarde',
+  night: 'Noite e cockpit'
+};
+
+export const en: typeof pt = {
+  play: 'Play',
+  listen: 'Hear the lap',
+  pause: 'Pause the sound',
+  pass: 'Go through the photos of the lap',
+  previousPhoto: 'Previous photo',
+  nextPhoto: 'Next photo',
+  previousScene: 'Previous scene',
+  nextScene: 'Next scene',
+  scenes: 'Scenes',
+  day: 'Golden hour',
+  night: 'Night and cockpit'
+};

@@ -1,7 +1,9 @@
 import { BASE, DRAWER, FLOOR, RING, RINGS, RINGS_OUTER } from '../measures';
+import { EXTRAS } from './extras';
+import { f } from './number';
+import { RING_POSE, RING_SHADE } from './rings';
 
-/** A number as GLSL wants it. */
-export const f = (n: number) => (Number.isInteger(n) ? `${n}.0` : String(n));
+export { f };
 
 /** How many capsules throw a shadow: axis, column, its arm, arm of the crank, grip. */
 export const RODS = 5;
@@ -12,6 +14,10 @@ export const RODS = 5;
  * No shadow map: from each point the line to the lamp is followed, and each piece says how much of the lamp it
  * covers. The lamp has a size, so the edge of a shadow is as wide as the lamp seen past the piece: sharp next to it,
  * soft far away. The answer is exact at any resolution and while the lamp is being moved.
+ *
+ * Two sets of shaders come from it. The plain one knows only the model of the start, with its rings in one plane. The
+ * full one (FULL) follows every ring by itself, the photos that stand, papers, the cup and flat rings around the globe:
+ * the studio changes to it while any other place is there. With the pose of the start both give the same picture.
  */
 export const LIGHT = /* glsl */ `
 const float FLOOR = ${f(FLOOR)};
@@ -23,6 +29,7 @@ uniform vec3 uSun;           // its light on a surface that faces it, at the mod
 uniform float uDay;          // 0: the lamp is off, 1: on
 uniform float uModel;        // 0: the model is not there yet
 uniform vec3 uRingAxis, uRingCentre;
+uniform vec3 uAxis;          // of the globe
 uniform vec4 uRodA[${RODS}]; // one end and its radius
 uniform vec4 uRodB[${RODS}];
 uniform float uDrawer;       // how far the drawer came out
@@ -45,14 +52,37 @@ Ray toLamp(vec3 p) {
   return Ray(way / d, uLampSize / d, pow(dot(uLamp, uLamp) / d2, .32));
 }
 
+// The same from a sun without end: for a paper held in front of the camera, closer to the visitor than the lamp is.
+Ray toSun() { float d = length(uLamp); return Ray(uLamp / d, uLampSize / d, 1.); }
+
+#ifdef FULL
+uniform vec3 uBall;          // middle of the globe
+uniform mat3 uBallIn;        // to where it is perfectly round: a planet may be flat
+uniform mat3 uPeelView;      // right, up and front of the globe as the camera sees it
+uniform float uPeel;         // what is to the left of this angle of that view is an open planet, no longer wedges
+float peelAngle(vec3 p) { vec3 v = (p - uBall) * uPeelView; return atan(v.x, v.z); }
+#endif
+
 float ballLight(vec3 p, Ray ray) {
+#ifdef FULL
+  p = uBallIn * (p - uBall);
+  vec3 way = uBallIn * ray.dir;
+  float along = dot(way, way), s = -dot(p, way) / along;
+  if (s <= 0.) return 1.;
+  return open((length(p + way * s) - 1.) / (s * ray.spread + .004));
+#endif
   float t = -dot(p, ray.dir);
   if (t <= 0.) return 1.;
   float past = sqrt(max(dot(p, p) - t * t, 0.)) - 1.;
   return open(past / (t * ray.spread + .004));
 }
 
-// Seven coplanar rings: only the edges and the two gaps nearest to the hit can touch the lamp.
+#ifdef FULL
+${RING_POSE}
+${RING_SHADE}
+${EXTRAS}
+#else
+// Coplanar rings: only the edges and the two gaps nearest to the hit can touch the lamp.
 float ringLight(vec3 p, Ray ray) {
   float lean = dot(ray.dir, uRingAxis);
   float t = -dot(p - uRingCentre, uRingAxis) / lean;
@@ -72,6 +102,8 @@ float ringLight(vec3 p, Ray ray) {
   }
   return light;
 }
+float extraLight(vec3 p, Ray ray) { return 1.; }
+#endif
 
 // A low cone, by the closest pass of the way to the lamp while it is still under its top. push: a slice of the side
 // moved out along z, which is what the front of the drawer is.
@@ -117,6 +149,9 @@ float lampLight(vec3 p, Ray ray) {
   float light = ballLight(p, ray);
   if (light > .002) light *= ringLight(p, ray);
   if (light > .002) light *= standLight(p, ray) * rodsLight(p, ray);
+#ifdef FULL
+  if (light > .002) light *= extraLight(p, ray);
+#endif
   return mix(1., light, uModel);
 }
 
@@ -194,8 +229,15 @@ vec3 develop(vec3 c) {
 /** Vertex half of every material that is not the photos: position and normal in the studio, and in the piece. */
 export const PLACE = /* glsl */ `
 varying vec3 vAt, vNormal, vOwn, vOwnNormal;
+#ifdef FULL
+uniform float uGrow;         // a ring opens by this much, and stays as wide as it was
+#endif
 void main() {
-  vec4 at = modelMatrix * vec4(position, 1.);
+  vec3 own = position;
+#ifdef FULL
+  if (uGrow > 0.) own.xz += normalize(own.xz) * uGrow;
+#endif
+  vec4 at = modelMatrix * vec4(own, 1.);
   vAt = at.xyz;
   vOwn = position;
   vOwnNormal = normal;

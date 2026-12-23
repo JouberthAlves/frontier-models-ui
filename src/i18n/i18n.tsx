@@ -16,9 +16,14 @@ interface I18nValue {
   number: (value: number, decimals?: number) => string;
   /** "A, B and C" in the active language. */
   list: (names: string[]) => string;
+  /** The same, with each name apart. */
+  listParts: (names: string[]) => { type: 'element' | 'literal'; value: string }[];
 }
 
 const I18nContext = createContext<I18nValue | null>(null);
+
+/** With a word joiner "GPT-6.3" stays on one line. */
+const whole = (name: string) => name.replaceAll('-', '-\u2060');
 
 function initialLang(): Lang {
   try {
@@ -61,7 +66,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       t,
       setLang,
       number: (value, decimals = 0) => value.toLocaleString(LOCALES[lang], { minimumFractionDigits: decimals, maximumFractionDigits: decimals }),
-      list: names => new Intl.ListFormat(LOCALES[lang]).format(names.map(name => name.replaceAll('-', '-\u2060'))) // word joiner: "GPT-6.3" stays on one line
+      list: names => new Intl.ListFormat(LOCALES[lang]).format(names.map(whole)),
+      listParts: names => new Intl.ListFormat(LOCALES[lang]).formatToParts(names.map(whole))
     }),
     [lang, t, setLang]
   );
