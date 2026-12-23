@@ -27,7 +27,7 @@ export function Author({ titleRef, columnRef }: PlaceProps) {
   const asked = promptKeys.find(key => key === prompt) ?? archive.benchmarks.orbitarium.currentPrompt;
   return (
     <>
-      <section ref={columnRef} className={`column author arrives ${choosing ? 'is-choosing' : ''}`}>
+      <section ref={columnRef} className={`column author arrives ${choosing ? 'is-choosing' : ''} ${other === null ? '' : 'is-pair'}`}>
         <WayUp />
         <h1 ref={titleRef} className="place-title" tabIndex={-1}>
           {model}

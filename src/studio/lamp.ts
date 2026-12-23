@@ -142,12 +142,13 @@ export function createLamp(springs: Springs) {
     aim,
     /** Unit vector to the lamp, as it is now. */
     way,
-    /** The hand carries the end of the shadow of the globe over the floor, by so much from where it was. */
-    carry(from: { around: number; height: number }, x: number, z: number) {
+    /** The hand carries the end of the shadow of the globe over the floor, by so much from where it was. `running`: the
+     *  angle, in degrees, counted on past half a turn, so that the lamp waits at its limit instead of going around. */
+    carry(from: { around: number; height: number }, x: number, z: number, running: (angle: number) => number) {
       direction(from.around, from.height, toLight);
       const drop = FLOOR / toLight.y;
       side.set(toLight.x * drop + x, FLOOR, toLight.z * drop + z).negate().normalize();
-      aim(Math.atan2(side.x, side.z) / RAD, Math.asin(side.y) / RAD);
+      aim(running(Math.atan2(side.x, side.z) / RAD), Math.asin(side.y) / RAD);
     },
     /** 0: off. 1: in its place. The shadows are born long and run to where they belong. */
     setRise(t: number) {

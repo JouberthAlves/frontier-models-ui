@@ -32,6 +32,8 @@ export interface Room {
 
 /** px that stay free around the words of the guide: to the edge of the page, to ink, and to a piece. */
 const EDGE = 10;
+/** At the foot, what the buttons of a tag are higher than it. */
+const FOOT = 8;
 const [INK, PIECE] = [6, 5];
 
 /* ---------- outlines ---------- */
@@ -111,7 +113,7 @@ export function measureRoom(place: Place, frame: Frame): Room {
 
 /* ---------- places ---------- */
 const meets = (a: Rect, b: Rect, air: number) => a.x < b.x + b.w + air && a.x + a.w > b.x - air && a.y < b.y + b.h + air && a.y + a.h > b.y - air;
-const inPage = ({ x, y, w, h }: Rect, { page }: Room) => x >= EDGE && y >= EDGE && x + w <= page.w - EDGE && y + h <= page.h - 4;
+const inPage = ({ x, y, w, h }: Rect, { page }: Room) => x >= EDGE && y >= EDGE && x + w <= page.w - EDGE && y + h <= page.h - FOOT;
 const offInk = (box: Rect, { ink }: Room, air = INK) => !ink.some(one => meets(box, one, air));
 const offModel = (box: Rect, { model }: Room) => !model.some(line => touches(line, box, PIECE));
 
@@ -232,7 +234,7 @@ export function pin({ spots, piece, own, alike }: Aim, { w, h }: Size, page: Roo
   }
   /** From one corner to the other, so many px from one place to the next. */
   function search(left: number, top: number, right: number, foot: number, step: number) {
-    for (let y = Math.max(EDGE, top); y <= Math.min(foot, room.page.h - h - 4); y += step)
+    for (let y = Math.max(EDGE, top); y <= Math.min(foot, room.page.h - h - FOOT); y += step)
       for (let x = Math.max(EDGE, left); x <= Math.min(right, room.page.w - w - EDGE); x += step) weigh({ x, y, w, h });
   }
   const step = clamp(long / 100, 6, 20);
@@ -243,7 +245,7 @@ export function pin({ spots, piece, own, alike }: Aim, { w, h }: Size, page: Roo
     search(x - step, y - step, x + step, y + step, step / 4);
     return best;
   }
-  for (let y = page.page.h - h - 4; y > page.page.h / 2; y -= 4)
+  for (let y = page.page.h - h - FOOT; y > page.page.h / 2; y -= 4)
     for (let x = page.page.w - EDGE - w; x >= EDGE; x -= 8) if (isOpen({ x, y, w, h }, page)) return { spot: good[0]?.index ?? -1, x, y, far: true, cost: long };
   return null;
 }

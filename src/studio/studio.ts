@@ -209,7 +209,8 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
       else written.delete(name);
     }
     onFrame(frame);
-    return moving;
+    // The entry is moved from outside: between two of its steps nothing here has come to rest.
+    return moving || entry !== null;
   }
 
   function resize(share = quality) {

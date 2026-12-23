@@ -38,6 +38,8 @@ export function createJourney(parentOf: (place: Place) => Place | undefined, pla
         const way = to ? RATE : -RATE;
         const lag = 1 - Math.exp(-dt / TURN);
         state.amount = clamp01(state.amount + way * dt + (state.speed - way) * TURN * lag);
+        // Wanted again at the last moment it still runs on a little, but at 0 it would let its pictures go for good.
+        if (to) state.amount = Math.max(1e-4, state.amount);
         state.speed += (way - state.speed) * lag;
         if (state.amount === to) state.speed = 0;
         else moving = true;

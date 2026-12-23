@@ -215,7 +215,10 @@ export function createDeck(kit: Kit, group: Group) {
     },
     /** Lets the one on top go, with the picture that is found under it. */
     lift(under: Picture): Print {
-      const [first, second] = pile();
+      const [first, next] = pile();
+      // Several went in a row and all the others are still on their way out: the furthest one comes back under it.
+      const second = next ?? prints.filter(one => one !== first).sort((a, b) => a.on.x - b.on.x)[0];
+      if (!next) put(second, first.order - 1, 1);
       print(second, under);
       return first;
     },

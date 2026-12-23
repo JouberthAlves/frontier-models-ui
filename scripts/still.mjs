@@ -44,7 +44,7 @@ const PHOTOS = [
     { name: `planet-${shape}`, hash: '#/orbitarium/', body: 'earth', reach: shape === 'lying' ? [6.4, 2.5, 2.5, 2] : [3.6, 3.6, 2.1, 9.7], px: shape === 'lying' ? 340 : 230 },
     { name: `saturn-${shape}`, hash: '#/orbitarium/', body: 'saturn', reach: shape === 'lying' ? [9, 4.5, 3.4, 3.4] : [5.2, 5.2, 3, 11], px: shape === 'lying' ? 230 : 160 }
   ]),
-  { name: 'planet-square', hash: '#/orbitarium/', body: 'earth', reach: [3.7, 2, 3, 2.8], px: 340 },
+  { name: 'planet-square', hash: '#/orbitarium/', body: 'earth', reach: [3.7, 2, 3.7, 2.8], px: 340 },
   { name: 'saturn-square', hash: '#/orbitarium/', body: 'saturn', reach: [5.7, 3.4, 4.2, 4.2], px: 230 },
   { name: 'prompts-lying', hash: '#/pedidos', papers: true, reach: [11.9, 4.1, 5.2, 2.5], px: 190 },
   { name: 'prompts-upright', hash: '#/pedidos', papers: true, reach: [9.8, 10.1, 4.5, 19], px: 90 },

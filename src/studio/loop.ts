@@ -31,6 +31,7 @@ export function createLoop({ frame, resize, smallest, next, rest }: LoopOptions)
   let quality = 1;
   let ceiling = 1;
   let sharp = true;
+  let shrink = false;
   let good = 0;
   const times: number[] = [];
   let disposed = false;
@@ -59,6 +60,11 @@ export function createLoop({ frame, resize, smallest, next, rest }: LoopOptions)
     if (disposed) return;
     const fresh = before === 0;
     if (!fresh) measure(now - before);
+    if (shrink) {
+      // Only here, just before a drawing: a canvas is empty from its new size on.
+      shrink = false;
+      resize(quality);
+    }
     const dt = fresh ? 1 / 60 : Math.min(0.05, (now - before) / 1000);
     before = now;
     if (frame(dt)) {
@@ -83,7 +89,7 @@ export function createLoop({ frame, resize, smallest, next, rest }: LoopOptions)
     stopped = 0;
     times.length = 0;
     if (sharp && quality < 1) {
-      resize(quality);
+      shrink = true;
       sharp = false;
     }
     request = requestAnimationFrame(tick);

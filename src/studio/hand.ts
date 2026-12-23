@@ -1,4 +1,4 @@
-import { TAU } from '../lib/math';
+import { RAD, TAU } from '../lib/math';
 import type { Camera } from './camera';
 import type { Lamp, LightUniforms } from './lamp';
 import { PHOTO } from './measures';
@@ -7,6 +7,11 @@ import type { Pose } from './pose';
 import { hinge } from './rings';
 import type { Rig } from './rig';
 import type { Piece, Target } from './types';
+
+/** Degrees around the model: more than this in one step of the pointer is the shadow passing over the foot of the globe.
+ *  Then the lamp goes on to the limit it is nearest to, seen from the middle of its way. */
+const SUDDEN = 100;
+const MIDDLE = -19;
 
 /** A piece in the hand, from the moment the pointer went far enough to be a drag. */
 export interface Grip {
@@ -94,6 +99,14 @@ export function createHand({ camera, lamp, light, rig, pick, pose }: HandOptions
 
   function sun(x0: number, y0: number): Grip {
     const start = { around: lamp.around.x, height: lamp.height.x };
+    const add = counter(start.around * RAD);
+    let around = start.around;
+    // Right over the foot of the globe the way of the shadow turns around at once: that is not a turn of the hand.
+    const running = (angle: number) => {
+      const by = add(angle * RAD).by / RAD;
+      around += Math.abs(by) > SUDDEN ? Math.abs(by) * Math.sign(around - MIDDLE || 1) : by;
+      return around;
+    };
     lamp.around.speed = lamp.height.speed = 11;
     rig.hold(null);
     return {
@@ -103,7 +116,7 @@ export function createHand({ camera, lamp, light, rig, pick, pose }: HandOptions
         const { back, right } = camera;
         const flat = Math.hypot(back.x, back.z) || 1;
         const [across, near] = [(x - x0) * unit, ((y - y0) * unit) / Math.max(0.35, back.y)];
-        lamp.carry(start, right.x * across + (back.x / flat) * near, right.z * across + (back.z / flat) * near);
+        lamp.carry(start, right.x * across + (back.x / flat) * near, right.z * across + (back.z / flat) * near, running);
       },
       drop() {}
     };

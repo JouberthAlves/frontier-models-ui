@@ -15,7 +15,8 @@ const CLOSE = box(3.3, 2.95, 0.5, 0.5);
 const SHOT: Closeup = {
   beside: { az: -0.2, el: 0.3, target: [0, 0, 0], wide: CLOSE, tall: CLOSE },
   over: { el: 0.2, top: axisOf(LEAN).multiplyScalar(AXIS.half), radius: 1 },
-  reach: [1.02, 1.02]
+  reach: [1.02, 1.02],
+  axis: true
 };
 /** On their way they open more, to pass the grip of the crank. */
 const PASS = 0.2;

@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import { BASE, FLOOR } from '../measures';
 import { circle, clearShot, shotOf, windowOf, type Stance } from '../shots';
 import type { Layout, Rect, Section } from '../types';
-import { leaningRings, outlineOf } from './frame';
+import { AXIS_LINE, leaningRings, outlineOf } from './frame';
 import { leads } from './leads';
 import type { PlaceMaker } from './place';
 
@@ -61,7 +61,7 @@ export const home: PlaceMaker = kit => {
     idles: true,
     shot(layout) {
       const shot = shotOf(STANCE, layout, frame(layout));
-      return { ...clearShot(shot, layout, [leaningRings(0), circle(BASE.bottomRadius, FLOOR)], outlineOf(shot, [1, 1])), el: shot.el + raise.x };
+      return { ...clearShot(shot, layout, [leaningRings(0), circle(BASE.bottomRadius, FLOOR), AXIS_LINE], outlineOf(shot, [1, 1])), el: shot.el + raise.x };
     },
     /** Exactly above the model, with all the rings in the picture. It stands where the title leaves room: the name is
      *  landing at that moment, and ink over the dark rings would not read. */

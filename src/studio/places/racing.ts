@@ -214,7 +214,8 @@ export const racing: PlaceMaker = kit => {
         Object.assign(row, { x: start.x, y: start.y, turn: Math.atan2(on.y - start.y, on.x - start.x), h: start.y - top.y, there: stand });
         Object.assign(row.photo, at(0, tall / 2));
       });
-      const { middle, right, up, width, height } = writePhoto(pose, view.game, Math.round(pose.lap), front);
+      // The place in front, not the photo that is passing through it: what the page puts under it stays still.
+      const { middle, right, up, width, height } = writePhoto(pose, view.game, pose.lap, front);
       const corner = (a: number, b: number) => camera.project(point.copy(middle).addScaledVector(right, (a * width) / 2).addScaledVector(up, (b * height) / 2));
       boxAround([corner(-1, -1), corner(1, -1), corner(-1, 1), corner(1, 1)], frame.front);
       // Around all of the stands, not only their last ring.
