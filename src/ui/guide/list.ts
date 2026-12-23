@@ -1,6 +1,7 @@
 import { olderRuns, promptKeys } from '../../data/archive';
 import type { HintName } from '../../i18n/guide';
 import { clamp, RAD } from '../../lib/math';
+import { prefersPortrait } from '../../lib/motion';
 import type { Place, State } from '../../state/store';
 import type { Frame, Piece, Rect, StudioEvent } from '../../studio/types';
 import { wordsIn } from '../useStage';
@@ -66,12 +67,13 @@ function onShadow({ base: { x, y, w, h } }: Frame): Mark[] {
 /* ---------- marks on a piece ---------- */
 /** Inside the edge of the globe. */
 const onGlobe = ({ x, y, r }: Frame['globe'], degrees: number[], share = 0.8) => degrees.map(a => ({ x: x + share * r * Math.cos(a * RAD), y: y + share * r * Math.sin(a * RAD) }));
-/** On the last ring, by its outline: its left end, a little of its back, and along the front. */
+/** On the last ring, by its outline, and only where a click falls on it for sure: its left end and, in an upright window,
+ *  where that is out of the page, along the front. */
 function onRings(frame: Frame): Point[] {
   const line = ringsOf(frame, true);
   const { x, y, w, h } = frame.rings;
   const [mx, my] = [x + w / 2, y + h / 2];
-  return [12, 13, 14, 15, 11, 10, 9, 8, 7].map(k => ({ x: mx + (line[2 * k] - mx) * 0.968, y: my + (line[2 * k + 1] - my) * 0.968 }));
+  return (prefersPortrait() ? [12, 9, 8, 7, 6, 5] : [12]).map(k => ({ x: mx + (line[2 * k] - mx) * 0.968, y: my + (line[2 * k + 1] - my) * 0.968 }));
 }
 const inBox = ({ x, y, w, h }: Rect, shares: [number, number][]) => shares.map(([across, down]) => ({ x: x + across * w, y: y + down * h }));
 
@@ -86,9 +88,9 @@ function control(selector: string, boxed = false): Aim | null {
   const [right, foot] = [Math.max(...lines.map(({ x, w }) => x + w)) + 5, Math.max(...lines.map(({ y, h }) => y + h)) + 5];
   const [mx, my] = [(left + right) / 2, (top + foot) / 2];
   if (!inWindow({ x: mx, y: my })) return null;
-  const at = (x: number, y: number): Mark => ({ x, y, turn: 0, bend: 0, size: 1 });
+  const at = (x: number, y: number, right: number, down: number): Mark => ({ x, y, turn: 0, bend: 0, size: 1, looks: [right, down] });
   const own = { x: left, y: top, w: right - left, h: foot - top };
-  return { spots: [at(right, my), at(mx, top), at(mx, foot), at(right - 24, top), at(right - 24, foot), at(left, my)], piece: [outlineOf(own)], own };
+  return { spots: [at(right, my, 1, 0), at(mx, top, 0, -1), at(mx, foot, 0, 1), at(right - 24, top, 0, -1), at(right - 24, foot, 0, 1), at(left, my, -1, 0)], piece: [outlineOf(own)], own };
 }
 
 /* ---------- what counts as the gesture ---------- */
@@ -97,7 +99,8 @@ const dropped = (piece: Piece, handle: string) => (sign: Sign) =>
   (sign.by === 'drop' && sign.piece === piece) || (sign.by === 'key' && ARROWS.test(sign.key) && sign.on.matches(handle));
 const entered = (sign: Sign, handle: string) => sign.by === 'key' && (sign.key === 'Enter' || sign.key === ' ') && sign.on.matches(handle);
 const led = (place: Place) => (sign: Sign) => sign.by === 'studio' && sign.event.type === 'go' && sign.event.place === place;
-const changed = (key: keyof State) => (sign: Sign) => sign.by === 'page' && sign.now[key] !== sign.was[key];
+/** Not on the way to another place: there the choices of this one are put back. */
+const changed = (key: keyof State) => (sign: Sign) => sign.by === 'page' && sign.now.place === sign.was.place && sign.now[key] !== sign.was[key];
 const arrived = (place: Place) => (sign: Sign) => sign.by === 'page' && sign.now.place === place && sign.was.place !== place;
 const pressed = (selector: string) => (sign: Sign) => sign.by === 'press' && sign.on.closest(selector) !== null;
 
@@ -134,9 +137,7 @@ export const HINTS: Record<Place, Hint[]> = {
       name: 'row', gesture: 'click', handle: '.ledge', follows: true,
       aim({ rows, front }) {
         const others = rows.filter(({ photo, there }) => there > 0.9 && Math.abs(photo.y - front.y - front.h / 2) > front.h / 2);
-        // At the start of a row, over its name; or on its photo in front, where the rows go past the window.
-        const starts = others.map(({ x, y, h }) => ({ x: x - 0.1 * h, y: y - Math.max(0.62 * h, 14 + dotSize()) }));
-        return others.length ? { spots: paperAt([...starts, ...others.map(({ photo }) => photo)]), piece: [outlineOf(front)] } : null;
+        return others.length ? { spots: paperAt(others.map(({ photo }) => photo)), piece: [outlineOf(front)], alike: true } : null;
       },
       done: changed('game')
     },
@@ -146,7 +147,9 @@ export const HINTS: Record<Place, Hint[]> = {
     {
       name: 'print', gesture: 'drag', handle: PRINT, follows: true,
       aim({ prints: [print] }) {
-        const [x0, y0, x1, y1, x2, y2, x3, y3] = print.corners;
+        // On its margin, but with the middle of the mark on the paper: there it can be taken.
+        const inward = (n: number, i: number) => n - Math.sign(n - (i % 2 ? print.y : print.x)) * 0.6 * dotSize();
+        const [x0, y0, x1, y1, x2, y2, x3, y3] = print.corners.map(inward);
         const on = (ax: number, ay: number, bx: number, by: number, shares: number[]) => shares.map(t => ({ x: ax + (bx - ax) * t, y: ay + (by - ay) * t }));
         const edges = [on(x3, y3, x2, y2, [0.5, 0.75, 0.25]), on(x0, y0, x3, y3, [0.2, 0.35, 0.8]), on(x0, y0, x1, y1, [0.5, 0.3]), on(x1, y1, x2, y2, [0.5])];
         return print.there < 0.98 ? null : { spots: paperAt(edges.flat()), piece: [pileOf(print)] };

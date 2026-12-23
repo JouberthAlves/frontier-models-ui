@@ -4,7 +4,7 @@ import { getVersion } from '../../state/version';
 import type { Frame } from '../../studio/types';
 import { stage } from '../stage';
 import { draw } from './draw';
-import { HINTS, type Hint, type Sign } from './hints';
+import { HINTS, type Hint, type Sign } from './list';
 import { wordsIn } from '../useStage';
 import { measureRoom, pin, type Aim, type Mark, type Pinned, type Size } from './room';
 
@@ -17,8 +17,12 @@ const REST = { done: 1500, place: 900, touch: 700, asked: 220 };
 const AGAIN = 400;
 /** ms that the page has to be still after a change, before the words look for another place. */
 const CALM = 140;
+/** ms of changes without a pause after which they look anyway. */
+const LONGEST = 1200;
 /** px that a piece may go with its words, before they look for another place too. */
 const STRAYED = 12;
+/** A drag that is shorter than both is a click that slipped: nobody saw what the gesture does. */
+const SLIP = { px: 14, ms: 450 };
 /** ms of the fade of one that goes. */
 const LEAVES = 160;
 /** px from the words to a mark: a line fits between them; to an arrow on the table they stand close. */
@@ -42,9 +46,10 @@ export interface Parts {
   drawing: SVGSVGElement;
 }
 
-/** Widths that the words may take: as many as they like, and then on two or three lines. */
-const SHAPES = ['', '9.4em', '7.6em'];
-/** What each fold costs, over the longer side of the page: worth it to leave the model in sight. */
+/** Widths that the words may take: the one of the style sheet, narrower ones on two or three lines, and at last all of
+ *  them on one line, for a small window with room for nothing higher. */
+const SHAPES = ['', '9.4em', '7.6em', 'none'];
+/** What each one costs over the one before, over the longer side of the page: worth it to leave the model in sight. */
 const FOLD = 0.06;
 /** Gives the words a width. On more than one line the tag is as wide as they are, not as the room they were given. Null
  *  where they would pile up on more lines than a label has. */
@@ -59,6 +64,11 @@ function shape(tag: HTMLElement, widest: string): Size | null {
   }
   return { w: tag.offsetWidth, h: tag.offsetHeight };
 }
+
+/** Texts still on their way in are not seen yet, and the words would lie down where they are about to be. */
+const isArriving = () => document.querySelector('.ui main')?.getAnimations({ subtree: true }).some(({ playState }) => playState === 'running') ?? false;
+/** Away from its piece, only words that name the gesture and the piece still say something. */
+const isLoose = ({ gesture }: Hint, { far, spot }: Pinned) => far && (gesture === 'point' || (gesture === 'click' && spot < 0));
 
 export function createTeller(show: (shown: Shown | null) => void) {
   let hint: Hint | null = null;
@@ -76,6 +86,8 @@ export function createTeller(show: (shown: Shown | null) => void) {
   let turn = 0;
   let written = '';
   let [timer, leaving, calm] = [0, 0, 0];
+  /** When the page began to change. */
+  let since = 0;
 
   function write() {
     if (!pinned || !aim || !parts || !hint) return;
@@ -106,6 +118,7 @@ export function createTeller(show: (shown: Shown | null) => void) {
       }
       size = shape(tag, chosen) ?? size;
     }
+    if (pinned && isLoose(hint, pinned)) pinned = null;
     if (aim && pinned) origin = aim.spots[pinned.spot] ?? origin;
     written = '';
     parts.root.classList.toggle('is-lost', !pinned);
@@ -116,8 +129,13 @@ export function createTeller(show: (shown: Shown | null) => void) {
     next(REST.asked);
   }
   const again = () => {
+    // A lap that is heard moves the model on every frame: there the page never gets calm.
+    const now = performance.now();
+    if (!calm) since = now;
+    else if (now - since > LONGEST) return;
     window.clearTimeout(calm);
     calm = window.setTimeout(() => {
+      calm = 0;
       lost.clear();
       if (hint) settle();
       else if (!timer) next(REST.asked);
@@ -145,7 +163,7 @@ export function createTeller(show: (shown: Shown | null) => void) {
     const { place } = getState();
     const left = hintsOf(place).filter(one => !isDone(one) && !lost.has(one.name));
     if (!left.length) return show(null);
-    const still = frame && frame.there[place] > 0.995 && !held && !document.hidden;
+    const still = frame && frame.there[place] > 0.995 && !held && !document.hidden && !isArriving();
     const found = still && left.find(one => frame && one.aim(frame));
     if (!found) return next(AGAIN);
     window.clearTimeout(leaving);
@@ -179,6 +197,7 @@ export function createTeller(show: (shown: Shown | null) => void) {
         // Whatever was still on its way may leave room once it stops.
         if (!hint && lost.size) again();
         if (!hint?.follows || !pinned) return;
+        const was = aim?.spots[pinned.spot];
         aim = hint.aim(now);
         if (!aim) {
           // Turned out of sight: the next one that can be seen takes its turn.
@@ -186,10 +205,15 @@ export function createTeller(show: (shown: Shown | null) => void) {
           return next(REST.touch);
         }
         const is = aim.spots[pinned.spot];
-        if (pinned.spot >= 0 && (!is || Math.hypot(is.x - origin.x, is.y - origin.y) > STRAYED)) again();
+        const strayed = pinned.spot >= 0 && (!is || Math.hypot(is.x - origin.x, is.y - origin.y) > STRAYED);
+        // Once it rests, whatever else goes on moving.
+        if (strayed && (!calm || !is || !was || Math.hypot(is.x - was.x, is.y - was.y) > 0.5)) again();
         write();
       });
       let last: Sign | null = null;
+      /** Where and when the pointer went down, and whether what it did since was more than a slip. */
+      let down = { x: 0, y: 0, at: 0 };
+      let meant = false;
       const events = stage.listen(event => {
         if (event.type === 'hover' || event.type === 'live') return;
         // The store heard it first, and the page may already be in another place.
@@ -198,7 +222,7 @@ export function createTeller(show: (shown: Shown | null) => void) {
         if (event.piece) {
           last = { by: 'drop', piece: event.piece };
           hide();
-        } else if (last && !hear(last)) next(REST.touch);
+        } else if (!last || !meant || !hear(last)) next(REST.touch);
       });
       let before = getState();
       const choices = subscribe(() => {
@@ -215,6 +239,9 @@ export function createTeller(show: (shown: Shown | null) => void) {
       const early = { signal: listening.signal, capture: true };
       window.addEventListener('click', ({ target }) => void (target instanceof Element && hear({ by: 'press', on: target })), early);
       window.addEventListener('keydown', ({ key }) => void (document.activeElement && hear({ by: 'key', key, on: document.activeElement })), early);
+      // Heard before the studio hears that the piece was let go.
+      window.addEventListener('pointerdown', ({ clientX: x, clientY: y, timeStamp }) => void ([down, meant] = [{ x, y, at: timeStamp }, false]), early);
+      window.addEventListener('pointerup', ({ clientX, clientY, timeStamp }) => void (meant = Math.hypot(clientX - down.x, clientY - down.y) > SLIP.px || timeStamp - down.at > SLIP.ms), early);
       window.addEventListener('resize', again, early);
       const main = document.querySelector('.ui main');
       const changes = new MutationObserver(again);

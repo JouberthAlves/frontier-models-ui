@@ -51,6 +51,13 @@ function set(patch: Partial<GuideState>) {
   listeners.forEach(listener => listener());
 }
 
+// Answered in another tab: this one does not ask again, and takes back a question that is on the page.
+window.addEventListener('storage', ({ key, newValue }) => {
+  if (key !== ANSWERED || newValue === null || state.answered) return;
+  state = { ...state, answered: true };
+  listeners.forEach(listener => listener());
+});
+
 export const getGuide = () => state;
 export const useGuide = () => useSyncExternalStore(subscribe, getGuide);
 

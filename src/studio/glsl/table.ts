@@ -60,7 +60,7 @@ void main() {
   // of the base.
   float away = length(vAt.xz);
   float foot = max(away - ${f(BASE.bottomRadius - 0.014)}, 0.);
-  // Once the lamp leaves its place its shadows go under the words: there the room takes less away from them. 0 at the start.
+  // Once the lamp leaves its place its shadows go under the words: there the room gives a little more. 0 at the start.
   float moved = smoothstep(0., .7, max(abs(uStain.x), .6 * abs(uStain.y)));
   float canopy = (1. - smoothstep(.7, 3.1, length(vAt.xz - uCanopy))) * .46 * (1. - .9 * moved);
   float contact = .5 * (1. - foot / sqrt(foot * foot + ${f((BASE.top - FLOOR) ** 2)})) + .4 * exp(-foot * 34.);
@@ -68,7 +68,7 @@ void main() {
   // Rings that stand apart let the room in between them, and there are words on the table under them.
   canopy *= mix(.55, 1., uHover) * (1. - uApart);
 #endif
-  float room = 1. - uModel * (1. - (1. - canopy) * (1. - contact));
+  float room = (1. - uModel * (1. - (1. - canopy) * (1. - contact))) * (1. + .03 * moved);
 #ifdef FULL
   room *= platesLight(vAt, ray).y * ringsContact(vAt) * (1. + .075 * uApart);
 #endif

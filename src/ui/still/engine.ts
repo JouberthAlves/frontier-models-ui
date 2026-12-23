@@ -115,6 +115,11 @@ export function createStill({ view: firstView, layout: firstLayout, onEvent, onF
       const index = frame.prints.slice(0, count).findIndex(({ corners }) => inside(corners, x, y));
       return index < 0 ? { kind: 'table' } : { kind: 'print', index };
     }
+    if (view.place === 'prompts') {
+      const under = frame.sheets.map(({ corners }) => inside(corners, x, y));
+      const index = under[frame.sheetOnTop] ? frame.sheetOnTop : under.indexOf(true);
+      if (index >= 0) return { kind: 'sheet', index };
+    }
     const { photo, laid } = getRoom();
     if (!photos[photo]) return { kind: 'table' };
     return pickIn(photos[photo], (x - laid.x) / laid.k, (y - laid.y) / laid.k, view.place === 'home' ? front : view.author, view.place === 'author');
@@ -133,6 +138,8 @@ export function createStill({ view: firstView, layout: firstLayout, onEvent, onF
       if (view.place === 'orbitarium') return onEvent({ type: 'open-author', author: target.index });
       onEvent({ type: 'author', author: target.index });
       onEvent({ type: 'go', place: 'orbitarium' });
+    } else if (target.kind === 'sheet') {
+      if (promptKeys[target.index] !== view.prompt) onEvent({ type: 'prompt', prompt: target.index });
     } else if (target.kind === 'drawer') onEvent({ type: 'go', place: 'prompts' });
   }
   /** What does not move in a photo stays still in the hand, too. */

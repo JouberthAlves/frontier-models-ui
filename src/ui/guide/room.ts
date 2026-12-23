@@ -169,6 +169,8 @@ export interface Mark extends Point {
   size: number;
   /** Ink on the table: no piece may be under it. */
   table?: true;
+  /** The way out of the side of a control that it stands on, right and down: its line goes on that way, not along the side. */
+  looks?: [number, number];
   /** The one it stands on, where there are many. */
   own?: Outline;
 }
@@ -185,10 +187,12 @@ export interface Pinned {
 
 /** What makes a place worse, as px of distance on a page 1000 px long: to lie over a piece that the words do not speak of,
  *  and over more of them; to touch the room of a control; to stand in the row of the menu; to take a later spot; and a
- *  line that is lost over dark pieces, for each px of it. */
-const COST = { over: 170, more: 45, grip: 110, row: 120, later: 8, dark: 1.3 };
+ *  line that is lost over dark pieces, for each px of it, or that runs along the side of its control. */
+const COST = { over: 170, more: 45, grip: 110, row: 120, later: 8, dark: 1.3, aside: 60 };
 /** The longest line, over the longer side of the page. */
 const REACH = 0.32;
+/** Cosine of the widest angle between a line and the way out of the control it goes to. */
+const STRAIGHT = 0.8;
 const SAMPLES = [0.2, 0.4, 0.6, 0.8, 1];
 
 /** The two ends of an arrow and its middle are on the open table. */
@@ -223,12 +227,15 @@ export function pin({ spots, piece, own, alike }: Aim, { w, h }: Size, page: Roo
       const far = Math.hypot(end.x - spot.x, end.y - spot.y);
       if (far < spot.size + gap || far > REACH * long || far + late >= least) continue;
       here ??= offInk(box, room) && !piece.some(line => touches(line, box, PIECE)) ? spoiled(box, room) * scale : Infinity;
+      /** How far the line goes out of the side of its control: never back, over the control itself. */
+      const out = spot.looks ? (end.x - spot.x) * spot.looks[0] + (end.y - spot.y) * spot.looks[1] : far;
+      if (out < -0.5) continue;
       // Of two places as close, the one whose middle is closer: the words do not hang from their corner.
       const near = far + late + here + 0.12 * Math.hypot(box.x + w / 2 - spot.x, box.y + h / 2 - spot.y);
       if (near >= least || meets(box, mark, 2) || (spot.own && touches(spot.own, box, PIECE))) continue;
       if (room.ink.some(one => crosses(spot.x, spot.y, end.x, end.y, one, 5))) continue;
       const dark = SAMPLES.filter(t => room.model.some(line => touches(line, { x: spot.x + (end.x - spot.x) * t, y: spot.y + (end.y - spot.y) * t, w: 0, h: 0 }, 0)));
-      const cost = near + (dark.length / SAMPLES.length) * far * COST.dark;
+      const cost = near + (dark.length / SAMPLES.length) * far * COST.dark + (out < STRAIGHT * far ? COST.aside * scale : 0);
       if (cost < least) [best, least] = [{ spot: index, x: box.x - spot.x, y: box.y - spot.y, far: false, cost }, cost];
     }
   }

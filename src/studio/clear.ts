@@ -39,24 +39,28 @@ interface Scene {
   height: number;
 }
 
-/** A convex line and a box have a point in common, unless a straight line goes between them. */
-export function touches(line: Outline, { x, y, w, h }: Rect, air: number): boolean {
-  const [left, top, right, bottom] = [x - air, y - air, x + w + air, y + h + air];
-  let [least, most, high, low, area] = [Infinity, -Infinity, Infinity, -Infinity, 0];
+/** The box around a line, and which way it goes around. */
+function boundsOf(line: Outline) {
+  let [left, right, top, bottom, area] = [Infinity, -Infinity, Infinity, -Infinity, 0];
   for (let i = 0; i < line.length; i += 2) {
     const j = (i + 2) % line.length;
-    least = Math.min(least, line[i]);
-    most = Math.max(most, line[i]);
-    high = Math.min(high, line[i + 1]);
-    low = Math.max(low, line[i + 1]);
+    left = Math.min(left, line[i]);
+    right = Math.max(right, line[i]);
+    top = Math.min(top, line[i + 1]);
+    bottom = Math.max(bottom, line[i + 1]);
     area += line[i] * line[j + 1] - line[j] * line[i + 1];
   }
-  if (most < left || least > right || low < top || high > bottom) return false;
-  const way = Math.sign(area) || 1;
+  return { left, right, top, bottom, way: Math.sign(area) || 1 };
+}
+
+/** A convex line and a box have a point in common, unless a straight line goes between them. */
+export function touches(line: Outline, { x, y, w, h }: Rect, air: number, bounds = boundsOf(line)): boolean {
+  const [left, top, right, bottom] = [x - air, y - air, x + w + air, y + h + air];
+  if (bounds.right < left || bounds.left > right || bounds.bottom < top || bounds.top > bottom) return false;
   for (let i = 0; i < line.length; i += 2) {
     const j = (i + 2) % line.length;
     // The corner of the box that goes deepest into this side of the line.
-    const [a, b] = [(line[j + 1] - line[i + 1]) * way, (line[i] - line[j]) * way];
+    const [a, b] = [(line[j + 1] - line[i + 1]) * bounds.way, (line[i] - line[j]) * bounds.way];
     if (a * ((a > 0 ? left : right) - line[i]) + b * ((b > 0 ? top : bottom) - line[i + 1]) > 0) return false;
   }
   return true;
@@ -70,7 +74,8 @@ export function clearWords({ dark, kept, room, words, height }: Scene): Move {
   const open = (move: Move) =>
     !dark.some(piece => {
       const line = piece(move);
-      return words.some(word => touches(line, word, AIR));
+      const bounds = boundsOf(line);
+      return words.some(word => touches(line, word, AIR, bounds));
     });
   if (!words.length || open(still)) return still;
 

@@ -2,7 +2,7 @@
    piece is dark. Nothing blinks, and nothing covers the page. */
 .guide-switch { margin-right: max(0.5 * var(--u), 2px); }
 /* On: the same tag that marks the place in the menu. */
-.language .guide-switch[aria-pressed='true'] span { border-color: transparent; border-radius: 5px; background: var(--cream); box-shadow: 0 0 0 0.36em var(--cream); }
+.language .guide-switch[aria-pressed='true'] span { border-color: transparent; border-radius: 5px; background: var(--cream); box-shadow: 0.3em 0 0 0.2em var(--cream), -0.3em 0 0 0.2em var(--cream); }
 
 .guide { position: absolute; inset: 0; transition: opacity 0.15s; }
 .guide.is-away { opacity: 0; }

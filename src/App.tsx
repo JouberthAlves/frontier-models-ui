@@ -3,6 +3,7 @@ import { useI18n } from './i18n/i18n';
 import { insist } from './lib/images';
 import { goUp, parentOf, useStore } from './state/store';
 import { useVersion } from './state/version';
+import { Guide } from './ui/Guide';
 import { nameOf } from './ui/heading';
 import { Prints } from './ui/archive/Prints';
 import { Language } from './ui/Language';
@@ -59,6 +60,7 @@ export default function App() {
         <Prints />
       </main>
       <Language />
+      <Guide arrived={arrived} />
       <Pieces />
       <Notice arrived={arrived} />
     </div>

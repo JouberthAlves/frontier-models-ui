@@ -102,6 +102,8 @@ export function createInput({ canvas, at, grab, point, click, released, open, to
   }
   canvas.addEventListener('pointerup', event => drop(event, false), { signal });
   canvas.addEventListener('pointercancel', event => drop(event, true), { signal });
+  // After a tap the browser sends a click to whatever is under the finger by then: in another place, a control that just came.
+  canvas.addEventListener('touchend', event => event.cancelable && event.preventDefault(), { signal, passive: false });
   canvas.addEventListener('pointerleave', () => !press && hover(null), { signal });
 
   return { dispose: () => events.abort() };
