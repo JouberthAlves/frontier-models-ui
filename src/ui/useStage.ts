@@ -1,87 +1,68 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { Anchor, Layout } from '../dome/types';
-import { NARROW } from '../dome/geometry';
 import { runEntry } from '../entry/entry';
+import { prefersPortrait } from '../lib/motion';
 import { getState } from '../state/store';
-import { room } from './room';
+import type { Layout } from '../studio/types';
+import { stage } from './stage';
 
-const SIDES = ['left', 'right', 'top', 'bottom', 'maxWidth'] as const;
+/** Width over height of the free window from which the engine frames the model as in the mockup. */
+const LYING = 1.2;
 
-function place(block: HTMLElement | null, anchor: Anchor) {
-  if (!block) return;
-  for (const side of SIDES) block.style[side] = anchor[side] === undefined ? '' : `${anchor[side]}px`;
-  block.style.setProperty('--top', `${anchor.top ?? 0}px`);
-}
-
-/** Opens the room and keeps it and the page in step: the page says how big its parts are, the room answers
- *  where the floating block of the current place goes. */
+/** Opens the studio and keeps it and the page in step: the page says what its text leaves free. */
 export function useStage(count: (arrived: number, total: number) => string) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const header = useRef<HTMLElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
-  /** Controls over the console: they take height only on narrow screens. */
-  const strip = useRef<HTMLElement>(null);
-  /** Console and, over it, the notice. */
-  const base = useRef<HTMLDivElement>(null);
-  /** Floating block of the place, when it has one. */
-  const block = useRef<HTMLElement>(null);
+  /** The text of the current place: beside the model, or under it in an upright window. */
+  const column = useRef<HTMLElement>(null);
   const [arrived, setArrived] = useState(false);
 
   const measure = (): Layout => {
-    const { place } = getState();
-    const width = canvas.current?.offsetWidth ?? window.innerWidth;
-    // A phone on its side has the console and the actions beside the stage, not over its lower edge.
-    const beside = width < window.innerWidth;
-    const { offsetLeft: x = 0, offsetWidth: w = 0, offsetHeight: h = 0 } = block.current ?? {};
-    return {
-      width,
-      height: window.innerHeight,
-      header: header.current?.getBoundingClientRect().bottom ?? 0,
-      console: beside ? 0 : (base.current?.offsetHeight ?? 0),
-      actions: width < NARROW && !beside ? (strip.current?.offsetHeight ?? 0) : 0,
-      authors: place === 'orbitarium' ? h : 0,
-      prompt: place === 'prompts' ? { x, w, h } : { x: 0, w: 0, h: 0 }
-    };
+    const { innerWidth: width, innerHeight: height } = window;
+    const box = column.current?.getBoundingClientRect();
+    const free = { x: 0, y: 0, w: width, h: height };
+    if (box && prefersPortrait()) free.h = Math.max(0, box.top);
+    else if (box) {
+      free.x = Math.min(width, box.right);
+      free.w = width - free.x;
+      // Beside the text the model keeps the shape of the lying window: in a squarish one the engine would take the
+      // upright shot, with the rings going under the letters. The rest goes above and below.
+      free.h = Math.min(height, free.w / LYING);
+      free.y = (height - free.h) / 2;
+    }
+    return { width, height, free };
   };
-  const settle = () => {
-    if (!room.dome) return;
-    const layout = measure();
-    document.documentElement.style.setProperty('--base', `${layout.console}px`);
-    place(block.current, room.dome.update(getState(), layout));
-  };
+  const settle = () => stage.studio?.update(getState(), measure());
 
   useLayoutEffect(() => {
-    if (!canvas.current || !header.current || !strip.current || !base.current) return;
-    const dome = room.open(canvas.current, measure());
-    const sizes = new ResizeObserver(settle);
-    for (const part of [header.current, strip.current, base.current]) sizes.observe(part);
+    if (!canvas.current) return;
+    const studio = stage.open(canvas.current, measure());
     window.addEventListener('resize', settle);
+    void document.fonts.ready.then(settle);
     void runEntry({
-      dome,
+      studio,
       count,
       title: () => [...(title.current?.children ?? [])] as HTMLElement[],
       onArrive: () => setArrived(true)
     });
     return () => {
-      sizes.disconnect();
       window.removeEventListener('resize', settle);
-      dome.dispose();
+      studio.dispose();
     };
-    // The room lives as long as the page.
+    // The studio lives as long as the page.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Every render may have changed a text, a list or the place.
+  // Every render may have changed a text or the place.
   useLayoutEffect(settle);
 
-  // The control that was clicked may be gone: the focus goes to the title, not to nowhere.
-  const at = getState().place;
-  const before = useRef(at);
+  // The control that was clicked is gone: the focus goes to the title, not to nowhere.
+  const { place } = getState();
+  const before = useRef(place);
   useEffect(() => {
-    if (before.current === at) return;
-    before.current = at;
+    if (before.current === place) return;
+    before.current = place;
     if (document.activeElement === document.body) title.current?.focus({ preventScroll: true });
-  }, [at]);
+  }, [place]);
 
-  return { canvas, header, title, strip, base, block, arrived };
+  return { canvas, title, column, arrived };
 }

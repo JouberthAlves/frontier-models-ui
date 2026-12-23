@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { orbitArena, promptKeys, racingArena } from '../data/archive';
-import { clamp, mod } from '../dome/math';
+import { clamp, mod } from '../lib/math';
 import { formatRoute, parseRoute } from './routes';
 
 /** `race` is one open game, `author` is one open Orbitarium. */
@@ -10,16 +10,16 @@ export type Body = (typeof BODIES)[number];
 
 export interface State {
   place: Place;
-  /** Index in `racingArena`: the game whose track is projected, and the open one in `race`. */
+  /** Index in `racingArena`: the game whose track is drawn, and the open one in `race`. */
   game: number;
-  /** Index in `orbitArena`: the author on the dome, and the open one in `author`. */
+  /** Index in `orbitArena`: the author in front of the globe, and the open one in `author`. */
   author: number;
   /** Second project of a comparison, in the arena of the open one. */
   other: number | null;
   body: Body;
   /** Fixed scene in the front photo (S number), or null while the lap is showing. */
   scene: number | null;
-  /** Key of the projected prompt: one of `promptKeys`. */
+  /** Key of the prompt on the paper: one of `promptKeys`. */
   prompt: string;
   /** Key of the run picked in the archive, outside the current arenas. */
   older: string | null;
@@ -85,7 +85,7 @@ export const parentOf = (place: Place) => PARENT[place] ?? 'home';
 export const goUp = () => go(parentOf(state.place));
 
 /* ---------- choices ---------- */
-/** Chooses the game whose track is projected, without opening it. */
+/** Chooses the game whose track is drawn, without opening it. */
 export function electGame(game: number) {
   if (game === state.game) return;
   const visible = game >= state.firstRow && game < state.firstRow + ROWS_PER_PAGE;

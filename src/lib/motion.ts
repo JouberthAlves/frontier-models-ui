@@ -14,6 +14,8 @@ function subscribeReduced(onChange: () => void) {
 /** Live `prefers-reduced-motion: reduce`. */
 export const useReducedMotion = () => useSyncExternalStore(subscribeReduced, prefersReducedMotion);
 
+/** Model on top, text under it. The style sheets ask the same question. */
+export const prefersPortrait = () => matches('(max-aspect-ratio: 1/1)');
 export const isTouchDevice = () => matches('(hover: none) and (pointer: coarse)');
 export const isSmallScreen = () => matches('(max-width: 767px)');
 

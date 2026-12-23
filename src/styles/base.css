@@ -1,59 +1,59 @@
 :root {
-  --room: #10161c;
-  --console: #141a1f;
-  --button: #242c33;
-  --button-lit: #323c45;
-  --cream: #f4f1ea;
-  --ink: #10161c;
-  --accent: #e8742a;
-  --edge: rgb(244 241 234 / 0.16);
-  --margin: 40px;
-  /* Height of the console and of the notice over it: useStage measures it. */
-  --base: 88px;
-  --text: var(--cream);
-  --focus: var(--accent);
+  --shade: #b0751c;
+  --ink: #181918;
+  --cream: #eee8df;
+  --red: #b3261a;
+  /* One hundredth of the width of the 16:9 composition: a lower window gets the same picture, smaller. */
+  --u: min(1vw, 1.8519svh);
+  --left: calc(4.26 * var(--u) + env(safe-area-inset-left));
+  --glide: cubic-bezier(0.3, 0.7, 0.2, 1);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 html, body { height: 100%; }
-body { margin: 0; overflow: hidden; background: var(--room); color: var(--cream); font: 400 16px/1.35 Archivo, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
-h1, h2, p, ul, blockquote { margin: 0; padding: 0; }
+body { margin: 0; overflow: hidden; background: var(--shade); color: var(--ink); font: 400 16px/1.35 Archivo, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+h1, h2, p, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
 button { border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 a { color: inherit; }
 [hidden] { display: none !important; }
 .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* A dark line inside the coloured one, so the focus shows over photos, dome and light buttons. */
-:is(button, a, [role='slider']) { outline: 3px solid transparent; outline-offset: 2px; transition: outline-color 0.1s; }
-:is(button, a, [role='slider']):focus-visible { outline-color: var(--focus); box-shadow: 0 0 0 2px var(--room); }
-.is-lit { --focus: var(--ink); }
-.is-lit :is(.console, .notice, .language) { --focus: var(--accent); }
-.is-lit :is(.header, .archive, .strip) :is(button, a):focus-visible, .is-lit .slider:focus-visible { box-shadow: 0 0 0 2px var(--cream); }
+/* The cream line inside the ink one keeps the focus in sight over the black base and the photos. */
+:focus { outline: none; }
+:is(button, a, [role='slider']):focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; box-shadow: 0 0 0 2px var(--cream); }
 
-.icon { flex: none; width: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-
-.is-dragging, .is-dragging .room { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+/* The page lies over the canvas and lets the hand through, except on what it can press. */
+.ui { position: fixed; inset: 0; overflow: clip; pointer-events: none; }
+.ui :is(button, a, .studio) { pointer-events: auto; }
+.ui.is-waiting { visibility: hidden; }
+.ui.is-waiting .studio { visibility: visible; }
+.studio { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.studio.is-over-piece { cursor: pointer; }
+.is-dragging, .is-dragging .studio { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 
 @keyframes appear { from { opacity: 0; } }
-/* Nothing plays under the plate: the fades start when the site arrives. */
-.ui:not(.is-waiting) .appear { animation: appear 0.4s 0.25s both; }
+/* Nothing plays under the entry: the fades start when the page arrives. */
+.ui:not(.is-waiting) .appear { animation: appear 0.4s 0.1s both; }
+.ui:not(.is-waiting) .appear.is-late { animation-delay: 2s; }
+/* The camera is still on its way: the text comes in as it stops. */
+.ui:not(.is-waiting) .arrives { animation: appear 0.4s 0.35s both; }
+
+.icon { flex: none; width: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.tag { display: block; padding: 0.42em 0.8em; border-radius: 8px; background: var(--cream); font-size: max(0.98 * var(--u), 14px); font-weight: 510; line-height: 1.05; white-space: nowrap; }
+
+.button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 46px; padding: 0 18px; border-radius: 6px; background: var(--cream); font-size: 17px; font-weight: 650; font-stretch: 84%; line-height: 1; text-decoration: none; }
+.button.is-strong { background: var(--ink); color: var(--cream); }
+.button.is-square { padding: 0; }
+.button:active { translate: 0 1px; }
 
 /* The project list for readers without JavaScript. React replaces it. */
 .readable { position: fixed; inset: 0; overflow: auto; padding: 32px max(20px, 6vw); }
-.readable h1 { font-size: 40px; font-stretch: 78%; line-height: 1; }
+.readable h1 { font-size: 40px; font-stretch: 75%; line-height: 1; }
 .readable h2 { margin: 28px 0 4px; font-size: 22px; font-stretch: 78%; }
 .readable li { display: flex; flex-wrap: wrap; gap: 0 18px; align-items: center; }
 .readable a { min-height: 44px; display: inline-flex; align-items: center; }
 
-/* Narrow: what NARROW is in dome/geometry.ts. A phone on its side is narrow too, because the console takes
-   a column of --side beside the stage. */
-@media (max-width: 859.98px), (min-width: 600px) and (max-width: 1095.98px) and (max-height: 499.98px) {
-  :root { --margin: max(16px, env(safe-area-inset-left)); --base: 76px; }
-}
-@media (min-width: 600px) and (max-width: 1095.98px) and (max-height: 499.98px) {
-  :root { --side: calc(256px + env(safe-area-inset-right)); }
-}
 @media (prefers-reduced-motion: reduce) {
-  .ui:not(.is-waiting) .appear { animation-duration: 0.24s; animation-delay: 0s; }
+  .ui:not(.is-waiting) :is(.appear, .arrives, .is-late) { animation-duration: 0.2s; animation-delay: 0s; }
 }

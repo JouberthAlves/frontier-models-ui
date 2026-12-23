@@ -6,6 +6,8 @@
 //   public/scenes/<runId>/s<N>-{640,1600}.webp  fixed scenes S1–S15
 //   public/laps/<runId>-{2400,1200}.webp      40 chase-camera photos of the lap (5 × 8), lined up by zone
 //   public/laps/<runId>/<0–39>.webp          the same 40 photos, large, for the open game
+//     Runs with a file in scripts/shots/ keep theirs: prints taken from the game itself, far larger than
+//     the photos in the archive. Pass --archive-laps to replace them anyway.
 //   public/audio/<runId>.mp3                  sound of one lap (needs ffmpeg)
 //   public/thumbs/<runId>.webp                S1 of the runs outside the current arena
 //
@@ -13,7 +15,7 @@
 // Nothing is ever written inside the archive clone.
 
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, statSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, statSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +24,7 @@ import { writeLapSound } from './lib/sound.mjs';
 import { photoStops, readTrack } from './lib/track.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const TRACKS_FILE = join(ROOT, 'src', 'data', 'tracks.json');
 const DEFAULT_FORK = '../Frontiers-Models';
 const DEFAULT_COMMIT = 'fb069d336b6e2867b82f63c437d40250ba75adf2';
 // Links point at the archive itself: the fork can lag behind and would leave broken "Code" links.
@@ -274,12 +277,26 @@ function sweepOf(run, len) {
   return shots.map(s => ({ ...s, m: s.m * step }));
 }
 
-async function buildLaps(runs, tracks) {
+/** The run's lap photos are prints of the game (scripts/shots), complete on disk. */
+const hasPrints = id =>
+  !('archive-laps' in args) &&
+  existsSync(join(ROOT, 'scripts', 'shots', `${id}.mjs`)) &&
+  existsSync(join(ROOT, 'public', 'laps', id, '39.webp'));
+
+async function buildLaps(runs, tracks, before) {
   const out = join(ROOT, 'public', 'laps');
-  rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
+  const kept = runs.filter(run => hasPrints(run.id) && before[run.id]);
+  for (const entry of readdirSync(out)) {
+    if (!kept.some(({ id }) => [id, `${id}-2400.webp`, `${id}-1200.webp`].includes(entry))) rmSync(join(out, entry), { recursive: true, force: true });
+  }
   for (const run of runs) {
     const track = tracks[run.id];
+    if (kept.includes(run)) {
+      track.u = before[run.id].u;
+      console.log(`lap    ${run.id}: prints kept`);
+      continue;
+    }
     const shots = sweepOf(run, track.len);
     if (!shots.length) throw new Error(`${run.id}: no sweep photos`);
     const away = (a, b) => Math.min(Math.abs(a - b), track.len - Math.abs(a - b));
@@ -392,7 +409,6 @@ async function main() {
 
   // With --only, the parts left out keep what the last full sync wrote.
   const outFile = join(ROOT, 'src', 'data', 'archive.json');
-  const tracksFile = join(ROOT, 'src', 'data', 'tracks.json');
   const before = only ? JSON.parse(readFileSync(outFile, 'utf8')) : null;
   const keep = field => run => {
     const old = before?.runs.find(r => r.key === run.key);
@@ -403,11 +419,9 @@ async function main() {
   else racingCurrent.forEach(keep('scenes'));
 
   const tracks = readCircuits(racingCurrent);
-  if (wants('laps')) await buildLaps(racingCurrent, tracks);
-  else {
-    const old = JSON.parse(readFileSync(tracksFile, 'utf8'));
-    for (const id in tracks) tracks[id].u = old[id].u;
-  }
+  const oldTracks = existsSync(TRACKS_FILE) ? JSON.parse(readFileSync(TRACKS_FILE, 'utf8')) : {};
+  if (wants('laps')) await buildLaps(racingCurrent, tracks, oldTracks);
+  else for (const id in tracks) tracks[id].u = oldTracks[id].u;
   if (wants('audio')) buildAudio(racingCurrent);
   else racingCurrent.forEach(keep('audio'));
   const others = racingRuns.filter(run => run.category !== 'current');
@@ -435,7 +449,7 @@ async function main() {
   mkdirSync(dirname(outFile), { recursive: true });
   writeFileSync(outFile, `${JSON.stringify(archive, null, 2)}\n`, 'utf8');
   const rows = Object.entries(tracks).map(([id, track]) => `${JSON.stringify(id)}: ${JSON.stringify(track)}`);
-  writeFileSync(tracksFile, `{\n${rows.join(',\n')}\n}\n`, 'utf8');
+  writeFileSync(TRACKS_FILE, `{\n${rows.join(',\n')}\n}\n`, 'utf8');
 
   for (const dir of ['scenes', 'laps', 'audio', 'thumbs']) {
     const { total, count } = dirSize(join(ROOT, 'public', dir));

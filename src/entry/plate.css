@@ -1,4 +1,3 @@
-@property --turn { syntax: '<angle>'; inherits: true; initial-value: 200deg; }
 @property --progress { syntax: '<number>'; inherits: true; initial-value: 0; }
 
 @font-face {
@@ -8,45 +7,44 @@
   font-display: swap;
   src: url('@fontsource-variable/archivo/files/archivo-latin-standard-normal.woff2') format('woff2');
 }
+/* What stands in for it on the first frame, about as narrow: the name fits the window from the start. */
+@font-face {
+  font-family: 'Archivo Wait';
+  font-weight: 700;
+  size-adjust: 80%;
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Helvetica Neue Bold'), local('Roboto Bold'), local('Liberation Sans Bold');
+}
 
-html { background: #10161c; }
+html { background: #b0751c; }
 
-/* If the script never comes, the plate leaves by itself: nobody stays locked outside. */
-#plate { position: fixed; inset: 0; z-index: 100; overflow: hidden; touch-action: none; --turn: 200deg; --progress: 0; --rim: min(43svh, 40vw); font-family: Archivo, system-ui, sans-serif; animation: plate-give-up 0.4s 20s forwards; }
+/* Before the script knows how many pictures came, the light only starts to come in. If the script never comes,
+   the entry leaves by itself: nobody stays locked outside. */
+#plate { position: fixed; inset: 0; z-index: 100; overflow: hidden; touch-action: none; --progress: 0; --sun: calc(var(--progress) * 170% - 35%); color: #181918; font-family: Archivo, system-ui, sans-serif; animation: plate-dawn 5s ease-out both, plate-give-up 0.4s 20s forwards; }
 #plate.is-live { animation: none; }
 #plate p { margin: 0; }
+@keyframes plate-dawn { to { --progress: 0.22; } }
 @keyframes plate-give-up { to { opacity: 0; visibility: hidden; } }
 
-.plate-wedge, .plate-wedge i { position: absolute; inset: 0; }
-.plate-wedge { will-change: transform; }
-/* Metal brushed in circles: the light goes around as the pictures arrive. */
-.plate-wedge i {
-  background:
-    repeating-radial-gradient(circle at 50% 50%, #0000 0 2px, #00000010 2px 3px),
-    conic-gradient(from var(--turn) at 50% 50%, #d6dadc 0deg, #aab0b4 16deg, #838a8f 48deg, #747b80 92deg, #8d9499 140deg, #b7bcc0 176deg, #9aa0a5 196deg, #7a8186 240deg, #7e858a 300deg, #a6acb0 342deg, #d6dadc 360deg);
+/* The sun through a window with a crossbar, moving over the table. The letters lie on it and shine as it passes:
+   both boxes fill the window, so the light falls on both at the same place. */
+.plate-table, .plate-name { position: absolute; inset: 0; }
+.plate-table {
+  background: #b0751c linear-gradient(107deg,
+    #e9a33100 calc(var(--sun) - 23%), #e9a331 calc(var(--sun) - 15%), #e9a331 calc(var(--sun) - 1.7%), #c1811f calc(var(--sun) - 0.7%),
+    #c1811f calc(var(--sun) + 0.7%), #e9a331 calc(var(--sun) + 1.7%), #e9a331 calc(var(--sun) + 13%), #e9a33100 calc(var(--sun) + 25%));
 }
-.plate-wedge svg { position: absolute; left: 50%; top: 50%; width: calc(2 * var(--rim)); height: calc(2 * var(--rim)); translate: -50% -50%; overflow: visible; }
-#plate-seams { fill: none; stroke-width: 1px; }
-#plate-seams :is(circle, path) { vector-effect: non-scaling-stroke; }
-.plate-dark { stroke: #30363b; stroke-opacity: 0.62; }
-.plate-light { stroke: #fff; stroke-opacity: 0.4; transform: translate(0.006px, 0.006px); }
-.plate-rivets { fill: #4a5156; stroke: #fff; stroke-opacity: 0.35; }
-
 .plate-name {
-  position: absolute; left: 50%; top: 50%; display: flex; gap: 0.24em; white-space: nowrap; transform: translate(-50%, -50%);
-  font-size: min(15vw, 24svh); font-weight: 700; font-stretch: 78%; line-height: 0.92; letter-spacing: -0.012em;
+  display: flex; align-items: center; justify-content: center; gap: 0.21em; white-space: nowrap;
+  font-family: Archivo, 'Archivo Wait', sans-serif; font-size: min(13.6vw, 30svh); font-weight: 735; font-stretch: 74.5%; line-height: 0.89; letter-spacing: -0.0165em;
+  color: #0000; background-clip: text; -webkit-background-clip: text;
+  background-image: linear-gradient(107deg,
+    #181918 calc(var(--sun) - 17%), #6d5636 calc(var(--sun) - 9%), #f6e6c8 calc(var(--sun) - 3%), #f6e6c8 calc(var(--sun) + 1%), #6d5636 calc(var(--sun) + 6%), #181918 calc(var(--sun) + 15%));
 }
-/* From graphite to white along the name. */
-.plate-name {
-  color: #0000; background-clip: text; -webkit-background-clip: text; filter: drop-shadow(0 1px 0 #ffffff59);
-  background-image: linear-gradient(100deg, #fff 0 calc(var(--progress) * 118% - 12%), #fff calc(var(--progress) * 118% - 6%), #2b3136 calc(var(--progress) * 118% + 1%), #2b3136 100%);
-}
-.plate-name.is-white { color: #f4f1ea; background: none; filter: none; }
+.plate-name.is-flying { color: #181918; background: none; }
 .plate-name span { display: block; transform-origin: 0 0; }
-.plate-count { position: absolute; left: 50%; top: calc(50% + min(10vw, 16svh)); transform: translateX(-50%); font-size: 16px; font-variant-numeric: tabular-nums; color: #1c1f22; white-space: nowrap; transition: opacity 0.25s; }
+.plate-count { position: absolute; left: 50%; top: calc(50% + min(8.6vw, 19svh)); transform: translateX(-50%); font-size: max(16px, 1.49vw); line-height: 1.25; font-variant-numeric: tabular-nums; white-space: nowrap; transition: opacity 0.25s; }
 
-@media (max-width: 559px) {
-  #plate { --rim: min(43svh, 47vw); }
-  .plate-name { flex-direction: column; gap: 0; font-size: min(25vw, 20svh); }
-  .plate-count { top: calc(50% + min(26vw, 21svh)); }
+@media (max-aspect-ratio: 1/1) {
+  .plate-name { flex-direction: column; align-items: flex-start; gap: 0; font-size: min(26vw, 20svh); padding-left: calc(50% - min(26vw, 20svh) * 1.42); }
+  .plate-count { top: calc(50% + min(28vw, 21.5svh)); }
 }

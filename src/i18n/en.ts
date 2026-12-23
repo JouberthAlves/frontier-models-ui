@@ -1,5 +1,7 @@
 import type { Dict } from './pt';
 
+const NUMBERS = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve'];
+const inWords = (n: number) => NUMBERS[n] ?? String(n);
 const inDegrees = (angle: number) => `${angle} ${Math.abs(angle) === 1 ? 'degree' : 'degrees'}`;
 
 export const en: Dict = {
@@ -16,15 +18,12 @@ export const en: Dict = {
   entry: {
     count: (arrived, total) => `${arrived} of ${total} images`
   },
-  notice: {
-    still: 'Still room: here the projections are photos. Everything works with the buttons.',
-    calm: 'Reduced motion: the room changes scene without moving the camera.',
-    close: 'Dismiss notice'
-  },
   sliders: {
-    globe: 'Spin the globe: projected author',
-    rings: 'Spin the rings: position on the lap',
+    globe: 'Turn the globe: author in front',
+    rings: 'Turn the rings: position on the lap',
     at: (zone, photo, total) => `${zone}, photo ${photo} of ${total}`,
+    light: 'Move the light around the table',
+    sun: (around, height) => `${inDegrees(around)} around the table, ${inDegrees(height)} high`,
     planet: {
       earth: 'Turn planet Earth',
       moon: 'Turn the Moon',
@@ -36,20 +35,24 @@ export const en: Dict = {
   },
   home: {
     line: projects => `Two prompts, ${projects}\u00a0projects.`,
-    hint: 'Spin the globe or the rings.',
-    hintStill: 'Pick a game or an author.',
-    seeEarth: 'See its Earth'
+    racing: games => `${inWords(games)} games, one on each ring.`,
+    orbitarium: authors => `${inWords(authors)} Solar Systems, one on each wedge.`,
+    prompts: 'The text the models receive.',
+    archive: 'Older versions and room for the next ones.',
+    crank: 'Turn',
+    crankLabel: 'Turn the crank',
+    light: 'Drag the table to move the light'
   },
   racing: {
     line: games => `${games} games at the same point of the lap.`,
     size: (length, climb) => `${length}, ${climb}\u00a0m\u00a0of\u00a0climb`,
-    invented: 'Each one invented its own track.',
+    invented: 'Each one invented its own track',
     tracks: (games, track, model) => `The circuits of the ${games} games at the same scale. Highlighted: ${track}, by ${model}.`,
     zones: 'Lap section',
     zoneNames: ['Shore', 'Cliff', 'Village', 'Woods'],
-    above: 'Games above',
-    below: 'Games below',
-    next: 'Next game'
+    previous: 'Previous game',
+    following: 'Next game',
+    next: 'Room for the next game'
   },
   race: {
     pair: 'At the same point of the lap.',
@@ -67,7 +70,6 @@ export const en: Dict = {
   },
   orbitarium: {
     line: authors => `${authors} authors. Spin the globe to switch.`,
-    lineStill: authors => `${authors} authors. Pick one from the list.`,
     authors: 'Globe authors',
     next: 'Next model'
   },
@@ -76,7 +78,7 @@ export const en: Dict = {
     pair: body => `${body}: left half and right half.`,
     drag: 'Drag to turn it.',
     dragPair: 'Drag to turn both.',
-    bodies: 'Projected body',
+    bodies: 'Body on the globe',
     bodyNames: { earth: 'Earth', moon: 'Moon', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturn' }
   },
   actions: {
@@ -89,7 +91,7 @@ export const en: Dict = {
   },
   prompts: {
     line: 'The text the models receive.',
-    choose: 'Projected prompt',
+    choose: 'Prompt on the paper',
     original: 'Original:',
     received: (names, _several, version) => `${names} received ${version}.`,
     generation: projects => `The ${projects} current Orbitariums belong to the V2 generation. The archive does not confirm the exact prompt of each one.`,

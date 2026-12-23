@@ -1,31 +1,36 @@
-import type { Dome } from '../dome/dome';
-import { clamp01, easeInOut, mix } from '../dome/math';
-import type { EntryPose } from '../dome/types';
-import { firstPictures, planetSrc, thumbSrc } from '../data/assets';
-import { olderRuns, orbitArena } from '../data/archive';
+import { firstPictures } from '../data/assets';
 import { loadImages } from '../lib/images';
-import { prefersReducedMotion, whenIdle } from '../lib/motion';
-import { BODIES, deepLinked } from '../state/store';
+import { clamp01, easeInOut, mix } from '../lib/math';
+import { prefersReducedMotion } from '../lib/motion';
+import { deepLinked } from '../state/store';
+import type { EntryPose, Studio } from '../studio/types';
 
 const SEEN = 'fm-entry';
-/** Past this, the room opens with what it has and the rest fades in. */
+/** Past this, the studio opens with what it has and the rest fades in. */
 const CEILING = 12000;
-const OPEN = 1000;
-const DESCENT = 2900;
-const DARK = 200;
-const LIGHTS = 1700;
+/** The sun takes at least this long to cross the table, even with every picture at hand. */
+const CROSSING = 1300;
+/** The name leaves, the model shows up in the room it left and the camera comes down: ms, and when each part
+ *  starts and ends. Ink letters over the dark rings would not read. */
+const OPENING = 3800;
+const FLIGHT = [0, 0.38];
+const MODEL = [0.2, 0.4];
+const DESCENT = [0.3, 1];
+const DARK = 180;
+const SUNRISE = 1700;
 
 interface EntryOptions {
-  dome: Dome;
+  studio: Studio;
   /** "3 de 13 imagens" */
   count: (arrived: number, total: number) => string;
-  /** The two words of the title in the page, where the name of the plate lands. Laid out, even if hidden. */
+  /** The two words of the title in the page, where the name lands. Laid out, even if hidden. */
   title: () => HTMLElement[];
-  /** The camera stopped (or there was no descent): the site already answers, the lights go on over it. */
+  /** The camera stopped (or there was no descent): the page already answers, the sun comes on over it. */
   onArrive: () => void;
 }
 
 const wait = (ms: number) => new Promise<void>(resolve => window.setTimeout(resolve, ms));
+const during = ([start, end]: number[], t: number) => clamp01((t - start) / (end - start));
 
 function seen(): boolean {
   try {
@@ -42,18 +47,8 @@ function remember() {
   }
 }
 
-/** Warms the browser cache with what the next places use, one file at a time. */
-async function fetchRest() {
-  const bodies = orbitArena.flatMap(author => BODIES.filter(body => body !== 'earth').map(body => planetSrc(author.id, body)));
-  const thumbs = olderRuns.filter(run => run.thumb).map(run => thumbSrc(run.id));
-  for (const src of [...bodies, ...thumbs]) {
-    const response = await fetch(src, { priority: 'low' }).catch(() => null);
-    await response?.blob().catch(() => null);
-  }
-}
-
-/** The name of the plate flies to the title as one piece. On the way the second word goes under the first:
- *  down, and only then to the left, so they never cross. */
+/** The name flies to the title as one piece. On the way the second word goes under the first: down, and only
+ *  then to the left, so they never cross. */
 function flightOf(words: HTMLElement[], targets: HTMLElement[]) {
   for (const word of words) word.style.transform = '';
   const from = words.map(word => word.getBoundingClientRect());
@@ -74,15 +69,18 @@ function flightOf(words: HTMLElement[], targets: HTMLElement[]) {
   };
 }
 
-/** The metal plate, its opening, the descent and the lights. Resolves when the room is lit. */
-export async function runEntry({ dome, count, title, onArrive }: EntryOptions): Promise<void> {
+/** The table in the shade, the descent and the sun. Resolves when the studio is lit. */
+export async function runEntry({ studio, count, title, onArrive }: EntryOptions): Promise<void> {
   const plate = document.getElementById('plate');
+  const table = plate?.querySelector<HTMLElement>('.plate-table');
   const name = plate?.querySelector<HTMLElement>('.plate-name');
   const label = plate?.querySelector<HTMLElement>('.plate-count');
-  if (!plate || !name || !label) return onArrive();
+  if (!plate || !table || !name || !label) return onArrive();
+  const dawn = Number(getComputedStyle(plate).getPropertyValue('--progress')) || 0;
+  plate.style.setProperty('--progress', String(dawn));
   plate.classList.add('is-live');
 
-  // One touch, click or key jumps to the lit room. On release: the plate leaves right away, and the end of the
+  // One touch, click or key jumps to the lit studio. On release: the entry leaves right away, and the end of the
   // same touch would press what was under it.
   let skipped = false;
   const skip = () => {
@@ -112,37 +110,32 @@ export async function runEntry({ dome, count, title, onArrive }: EntryOptions): 
     arrived = done;
   });
   const fonts = document.fonts.load('700 1em Archivo').catch(() => undefined);
-  const pose: EntryPose = { drop: 0, rise: 0, day: 1, lamp: 0, floor: 0, project: 0, radius: 1 };
+  const pose: EntryPose = { descent: 0, model: 0, sun: 0 };
   const descends = !short();
-  const seams = plate.querySelector('.plate-wedge svg');
+  if (descends) studio.enter(pose);
   let fly: ReturnType<typeof flightOf> | null = null;
-  // The window may change size, or turn, at any moment: the seams and the flight are measured again.
+  // The window may change size, or turn, at any moment: the flight is measured again.
   const measure = () => {
-    if (seams?.isConnected) pose.radius = seams.clientWidth / 2;
     fly = null;
   };
   window.addEventListener('resize', measure);
-  if (descends) {
-    measure();
-    dome.enter(pose);
-  }
   let done = false;
-  const ready = Promise.all([dome.load(Promise.race([pictures, wait(CEILING - 1000)])), fonts, pictures]);
-  void Promise.race([ready, wait(CEILING)]).then(() => {
+  void Promise.race([Promise.all([studio.load(), fonts, pictures]), wait(CEILING)]).then(() => {
     done = true;
   });
 
-  // Real progress, smoothed: it only grows.
+  // Real progress: the sun goes as far as the pictures that came, at its own pace, and never back.
   let shown = 0;
   await new Promise<void>(resolve => {
-    requestAnimationFrame(function frame() {
-      shown += (arrived - shown) * 0.12;
-      if (done || total - shown < 0.15) shown = arrived;
-      plate.style.setProperty('--progress', String(shown / total));
-      plate.style.setProperty('--turn', `${200 + (shown / total) * 360}deg`);
-      const text = count(Math.round(shown), total);
+    let before = performance.now();
+    requestAnimationFrame(function frame(now) {
+      const step = ((now - before) / CROSSING) * total;
+      before = now;
+      shown = Math.min(done ? total : arrived, shown + Math.max(0, step));
+      plate.style.setProperty('--progress', String(mix(dawn, 1, shown / total)));
+      const text = count(Math.floor(shown), total);
       if (label.textContent !== text) label.textContent = text;
-      if (done) resolve();
+      if (done && (shown >= total || short())) resolve();
       else requestAnimationFrame(frame);
     });
   });
@@ -153,11 +146,10 @@ export async function runEntry({ dome, count, title, onArrive }: EntryOptions): 
     window.removeEventListener('resize', measure);
     remember();
     onArrive();
-    whenIdle(fetchRest);
   };
 
-  if (!descends || short() || !dome.live) {
-    dome.enter(null);
+  if (!descends || short() || !studio.live) {
+    studio.enter(null);
     arrive();
     await plate.animate({ opacity: [1, 0] }, { duration: 350, easing: 'ease-out', fill: 'forwards' }).finished;
     plate.remove();
@@ -168,50 +160,34 @@ export async function runEntry({ dome, count, title, onArrive }: EntryOptions): 
     arrive();
     requestAnimationFrame(() => plate.remove()); // one frame later, when the title of the page is already painted
   };
-  /** After a skip: straight to the lit room, which comes in as a fade. */
+  /** After a skip: straight to the lit studio. */
   const cut = () => {
-    dome.enter(null);
+    studio.enter(null);
     land();
   };
 
-  /* ---------- opening ---------- */
-  await animate(220, () => {});
-  label.style.opacity = '0';
-  const wedges = [...plate.querySelectorAll<HTMLElement>('.plate-wedge')];
-  const reach = Math.hypot(plate.clientWidth, plate.clientHeight) * 0.62;
-  await animate(OPEN, t => {
-    // First a crack, then the wedges run out.
-    const open = reach * (t < 0.22 ? easeInOut(t / 0.22) * 0.012 : 0.012 + easeInOut((t - 0.22) / 0.78) * 0.99);
-    for (const wedge of wedges) {
-      const angle = Number(wedge.dataset.angle);
-      wedge.style.transform = `translate(${Math.cos(angle) * open}px, ${Math.sin(angle) * open}px)`;
-    }
-    if (t > 0.3) name.classList.add('is-white');
-  });
-  if (skipped) return cut();
-  for (const wedge of wedges) wedge.remove();
-
   /* ---------- descent ---------- */
+  label.style.opacity = '0';
+  // Under it the studio draws the same table, in the same shade.
+  await table.animate({ opacity: [1, 0] }, { duration: 260, fill: 'forwards' }).finished;
+  if (skipped) return cut();
+  name.classList.add('is-flying');
   const words = [...name.querySelectorAll<HTMLElement>('span')];
-  await animate(DESCENT, t => {
-    pose.rise = Math.min(1, t / 0.34);
-    pose.drop = clamp01((t - 0.18) / 0.82);
-    // The daylight that came in through the roof stays behind.
-    pose.day = 1 - easeInOut(clamp01((t - 0.12) / 0.68));
-    dome.enter(pose);
+  await animate(OPENING, t => {
+    pose.model = during(MODEL, t);
+    pose.descent = during(DESCENT, t);
+    studio.enter(pose);
     fly ??= flightOf(words, title());
-    fly(clamp01((t - 0.22) / 0.6));
+    fly(during(FLIGHT, t));
   });
   if (skipped) return cut();
   land();
 
-  /* ---------- lights ---------- */
+  /* ---------- the sun ---------- */
   await animate(DARK, () => {});
-  await animate(LIGHTS, t => {
-    pose.lamp = easeInOut(Math.min(1, t / 0.4));
-    pose.floor = clamp01((t - 0.1) / 0.6);
-    pose.project = Math.max(0, (t - 0.32) / 0.68);
-    dome.enter(pose);
+  await animate(SUNRISE, t => {
+    pose.sun = t;
+    studio.enter(pose);
   });
-  dome.enter(null);
+  studio.enter(null);
 }

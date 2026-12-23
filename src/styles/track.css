@@ -1,0 +1,29 @@
+.track { position: relative; aspect-ratio: 1380 / 1190; }
+.track > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.track path { vector-effect: non-scaling-stroke; }
+/* What moves with every frame has a layer of its own: the photo under it is painted once. */
+.track__run { will-change: transform; pointer-events: none; }
+
+.track__lines path { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; opacity: 0.45; transition: opacity 0.16s; }
+.track .track__lines .is-near { stroke-width: 3; opacity: 1; }
+.track .track__lines .is-chosen { opacity: 0; }
+.track__shadow { fill: #5a3303; opacity: 0.55; filter: blur(4px); }
+.track__sheet { fill: var(--cream); }
+.track__outline { fill: none; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+.track image { animation: appear 0.4s ease-out both; }
+
+.track__tail { fill: none; stroke: var(--red); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.track__dot { fill: none; stroke: var(--red); stroke-width: 12; stroke-linecap: round; }
+.track__dot.is-rim { stroke: var(--cream); stroke-width: 16; }
+.track__handles path { fill: none; stroke: transparent; stroke-width: 14; pointer-events: stroke; cursor: pointer; }
+.track__tip { position: absolute; left: 0; top: 0; pointer-events: none; }
+
+@media (max-width: 1023.98px) {
+  .track__outline { stroke-width: 2.25; }
+  .track__tail { stroke-width: 3; }
+  .track__dot { stroke-width: 9; }
+  .track__dot.is-rim { stroke-width: 12; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .track__lines path { transition: none; }
+}

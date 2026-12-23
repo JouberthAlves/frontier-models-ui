@@ -1,74 +1,32 @@
-/* ---------- prompts ---------- */
-/* The room between the title and the console is all there is: a longer text scrolls inside it. */
-.prompt { position: absolute; left: calc(var(--margin) - 6px); width: min(1040px, 72%); max-height: calc(100dvh - var(--base) - var(--top, 0px) - 8px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--button-lit) transparent; padding: 6px 6px 20px; mask-image: linear-gradient(#000 calc(100% - 20px), transparent); }
-.prompt .toggles { width: max-content; max-width: 100%; }
-.prompt__text { margin: 20px 0 0; font-size: clamp(23px, min(3.3vw, 5.2svh), 50px); font-weight: 600; font-stretch: 84%; line-height: 1.12; letter-spacing: -0.01em; text-wrap: balance; }
-.prompt__text::first-letter { text-transform: uppercase; }
-.prompt__text button { display: inline; position: relative; border-radius: 3px; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 0.07em; text-underline-offset: 0.14em; letter-spacing: inherit; }
-.prompt__text button::after { content: ''; position: absolute; inset: -9px -4px; }
-.prompt__marked { white-space: nowrap; }
-.prompt blockquote + p { margin-top: 18px; }
-.prompt > p { max-width: 68ch; margin-top: 12px; }
-.prompt q { quotes: '“' '”'; }
-.prompt > .button { margin-top: 18px; padding: 0 18px; }
-.prompt h2 { margin-top: 18px; font-size: 18px; font-weight: 700; font-stretch: 84%; }
-.versions { display: flex; flex-wrap: wrap; gap: 0 20px; }
-.versions li { display: flex; align-items: center; gap: 8px; }
-.versions__link { display: inline-flex; align-items: center; justify-content: center; position: relative; min-width: 44px; min-height: 44px; margin: 0 -6px; padding: 0 6px; border-radius: 3px; font-weight: 600; text-underline-offset: 4px; }
-.versions__link::after { content: ''; position: absolute; inset: 0 -6px; }
+.back { position: absolute; left: calc(var(--left) - 8px); top: calc(max(2.3 * var(--u), 24px) - 22px + env(safe-area-inset-top)); display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px 0 6px; border-radius: 6px; font-size: max(1.12 * var(--u), 16px); font-weight: 650; font-stretch: 84%; text-decoration: none; }
 
-/* ---------- archive ---------- */
-/* In 3D the dome draws the pictures over the empty plates, so this list only leaves room for them. */
-.archive { position: absolute; left: var(--margin); right: var(--margin); padding: 50px 0 20px; overflow: hidden auto; overscroll-behavior: contain; scroll-padding-block: 24px; mask-image: linear-gradient(transparent, #000 20px calc(100% - 20px), transparent); container-type: size; scrollbar-width: thin; scrollbar-color: rgb(16 22 28 / 0.45) transparent; }
-.archive section { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 0 14px; margin-bottom: 4cqh; }
-.archive h2 { align-self: center; font-size: 18px; font-weight: 700; font-stretch: 84%; }
-.archive ul { display: grid; grid-template-columns: repeat(var(--places), minmax(0, 1fr)); gap: 0 14px; }
-.archive :is(button, .is-slot) { display: grid; justify-items: center; align-content: start; gap: 6px; width: 100%; padding: 4px 0; border-radius: 6px; font-size: 14px; font-weight: 600; font-stretch: 86%; line-height: 1.12; text-align: center; }
-.archive .is-slot { font-weight: 500; }
-.plate { display: block; position: relative; width: min(100%, 32cqh); aspect-ratio: 16 / 9; overflow: hidden; }
-.plate.is-round { width: min(100%, 26cqh); aspect-ratio: 1; border-radius: 50%; }
-.plate > img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.plate.is-round > img { scale: 1.07; }
-.is-still .plate { background: #6c7a83; }
-/* A run without a picture: the drawing says at least what it is. */
-.plate__sign { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--ink); stroke-width: 1.6; opacity: 0.75; }
-.is-still .is-slot .plate { border: 2px dashed var(--ink); background: none; }
+.column { position: absolute; left: var(--left); top: max(6.4 * var(--u), 60px); bottom: max(3 * var(--u), 16px); display: flex; flex-direction: column; justify-content: center; align-items: flex-start; width: calc(31 * var(--u)); }
+.place-title { font-size: calc(5.4 * var(--u)); font-weight: 735; font-stretch: 74.5%; line-height: 0.92; letter-spacing: -0.014em; text-wrap: balance; }
+.place-title + p { margin-top: calc(1.2 * var(--u)); font-size: max(1.35 * var(--u), 16px); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: max(1.5 * var(--u), 14px); }
 
-.archive .is-older { margin: 0; }
-.is-older h2 { align-self: start; padding-top: 12px; }
-.is-older ul { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 14px; }
-.archive .is-older button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px; border-radius: 5px; font-weight: 500; font-stretch: 78%; line-height: 1.1; text-align: left; }
-.is-older small { font-size: inherit; white-space: nowrap; }
-.is-older .plate { flex: none; width: 44px; }
-.is-older .plate.is-round { width: 30px; margin: 0 7px; }
-/* In 3D the picture is under the page: a filled background would wash it out. */
-.is-older [aria-pressed='true'] { box-shadow: inset 0 0 0 2px var(--ink); }
+.racing__title { font-size: max(2.5 * var(--u), 22px); font-weight: 720; font-stretch: 74.5%; line-height: 1; letter-spacing: -0.006em; }
+.racing .track { flex: none; width: min(30 * var(--u), 52svh); margin: calc(1 * var(--u)) 0; }
+.racing h2 { font-size: max(2.5 * var(--u), 24px); font-weight: 720; font-stretch: 74.5%; line-height: 1.02; letter-spacing: -0.006em; }
+.racing p { margin-top: 4px; font-size: max(1.12 * var(--u), 16px); }
+.racing h2 + p { font-weight: 600; }
 
-@media (hover: hover) {
-  .archive button:hover span { text-decoration: underline; text-underline-offset: 3px; }
+/* A low window: the drawing and what it says stand side by side. */
+@media (max-height: 559.98px) and (min-aspect-ratio: 1/1) {
+  .racing { display: grid; grid-template-columns: auto minmax(190px, 1fr); grid-template-rows: auto 1fr; align-content: center; gap: 6px 16px; width: 54vw; top: 48px; }
+  .racing__title { grid-column: 1 / -1; }
+  .racing .track { width: min(27vw, 66svh); margin: 0; align-self: center; }
+  .racing__game { align-self: center; }
 }
-
-@media (min-width: 1600px) {
-  .is-older ul { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
-  .archive .is-older button { min-height: 52px; font-size: 16px; }
-  .is-older .plate { width: 60px; }
-  .is-older .plate.is-round { width: 40px; margin: 0 10px; }
-}
-@media (max-width: 859.98px), (min-width: 600px) and (max-width: 1095.98px) and (max-height: 499.98px) {
-  /* The fade is as tall as the space between two lines and more: there is always one going out, which says there is more. */
-  .prompt { right: calc(var(--margin) - 6px); width: auto; padding-bottom: 56px; mask-image: linear-gradient(#000 calc(100% - 56px), transparent); }
-  .prompt__text { margin-top: 14px; font-size: clamp(23px, 5vw, 36px); line-height: 1.2; }
-  /* The planet comes down to here in wider windows: the first line stops before it. */
-  .prompt__text::before { content: ''; float: right; width: 20vw; height: clamp(0px, 6svh + 21vw - 172px, 90px); }
-  .archive { padding-top: 20px; }
-  .archive section { grid-template-columns: minmax(0, 1fr); gap: 6px; margin-bottom: 12px; }
-  .archive ul { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px 10px; }
-  .archive :is(button, .is-slot) { font-size: 13px; font-stretch: 76%; }
-  .plate { width: 100%; }
-  .plate.is-round { width: min(100%, 62px); }
-  .is-older h2 { padding-top: 0; }
-  .is-older ul { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 10px; }
-}
-@media (min-width: 600px) and (max-width: 1095.98px) and (max-height: 499.98px) {
-  .prompt__text { font-size: 26px; }
+@media (max-aspect-ratio: 1/1) {
+  .column { left: 0; right: 0; top: auto; bottom: 0; width: auto; padding: 0 var(--left) max(2svh, 16px); }
+  .place-title { font-size: min(12vw, 7svh); }
+  .racing { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(136px, 1fr); gap: 1.4svh 18px; }
+  .racing__title { grid-column: 1 / -1; font-size: clamp(22px, 6.2vw, 44px); }
+  .racing .track { width: min(100%, 42svh); margin: 0; }
+  .racing__game { align-self: center; }
+  .racing .is-strong { flex: 1 0 100%; }
+  .racing .is-square { flex: 0 1 64px; }
+  .racing h2 { font-size: clamp(22px, 5.6vw, 40px); }
+  .racing p { font-size: clamp(16px, 2.4vw, 20px); line-height: 1.25; }
 }

@@ -1,0 +1,134 @@
+import { Color, Matrix3, Vector3, Vector4, type IUniform, type Texture } from 'three';
+import { clamp, clamp01, mix, RAD, spring, type Spring } from '../lib/math';
+import { RODS } from './glsl/light';
+import { axisOf, FLOOR, LEAN, RING, RINGS_OUTER } from './measures';
+
+/** Where the lamp stands at the start, measured on the shadows of the mockup: degrees around the table (0 in
+ *  front, negative to the left) and over it, and its distance in radii of the globe. */
+export const LAMP = { around: -40, height: 45, distance: 6.4, size: 0.08 };
+/** Past these the rings would be lit edge-on, or the backdrop would go dark behind the text. */
+const LIMITS = { around: [-118, 58], height: [30, 70] } as const;
+/** How far to the left the shadow of the globe may go, in units of the model: past it lies the menu. From the right
+ *  the lamp has to stay higher for that. */
+const LEFTMOST = 1.9;
+/** Degrees from the front of the model to the camera of the start. */
+const EYE = -17;
+/** How far to the side of the lamp the window that the varnish reflects is, and how high. Never right behind the
+ *  model: every flat piece would shine white. */
+const WINDOW = { aside: -84, height: 25, farthest: -140 };
+
+// Light, not paint: linear values.
+const SUN = new Color().setRGB(1.07, 1, 0.92);
+/** What the lamp and the room add to the open table at the start. Their sum is #e9a535 after the film. The room alone
+ *  is the darkest a shadow gets behind the text: ink on it still reads at 4.5 to 1. */
+const TABLE_SUN = new Color().setRGB(0.422, 0.2135, 0.03);
+const TABLE_ROOM = new Color().setRGB(0.476, 0.1745, 0.007);
+/** #b0751c: the table before the lamp comes on, the same colour as the page under the entry. */
+const TABLE_SHADE = new Color().setRGB(0.434, 0.178, 0.0116);
+const FILL = new Color().setRGB(0.032, 0.032, 0.035);
+const WINDOW_LIGHT = new Color().setRGB(11.4, 11.9, 12.8);
+/** The photos of the rings as one colour, lit. */
+const TOPS = new Color().setRGB(0.15, 0.125, 0.1);
+
+const direction = (around: number, height: number, out: Vector3) =>
+  out.set(Math.sin(around * RAD) * Math.cos(height * RAD), Math.sin(height * RAD), Math.cos(around * RAD) * Math.cos(height * RAD));
+
+/** Uniforms that every material shares, one object: written once a frame. */
+export function lightUniforms(grain: Texture) {
+  const u = <T>(value: T): IUniform<T> => ({ value });
+  const flat = SUN.clone().multiplyScalar(Math.sin(LAMP.height * RAD));
+  return {
+    uLamp: u(new Vector3()),
+    uLampSize: u(LAMP.size),
+    uSun: u(SUN.clone()),
+    uDay: u(1),
+    uModel: u(1),
+    uRingAxis: u(axisOf(LEAN)),
+    uRingCentre: u(new Vector3()),
+    uRodA: u(Array.from({ length: RODS }, () => new Vector4())),
+    uRodB: u(Array.from({ length: RODS }, () => new Vector4())),
+    uDrawer: u(0),
+    uRingShade: u(new Vector4()),
+    uTableSun: u(new Color()),
+    uTableRoom: u(new Color()),
+    uFill: u(FILL.clone()),
+    uWindow: u(new Matrix3()),
+    uWindowLight: u(new Color()),
+    uGrain: u(grain),
+    uTint: u(new Color(TABLE_SUN.r / flat.r, TABLE_SUN.g / flat.g, TABLE_SUN.b / flat.b)),
+    uCanopy: u({ x: 0, y: 0 }),
+    uStain: u({ x: 0, y: 0 }),
+    uTops: u(new Color())
+  };
+}
+export type LightUniforms = ReturnType<typeof lightUniforms>;
+
+/** The lamp: two weights that follow the hand, and how much of the day has come. */
+export function createLamp() {
+  const around: Spring = spring(LAMP.around, 9);
+  const height: Spring = spring(LAMP.height, 9);
+  const toLight = new Vector3();
+  const side = new Vector3();
+  const up = new Vector3();
+  const pane = new Vector3();
+  const centre = new Vector3();
+  let rise = 1;
+
+  const aim = (a: number, h: number) => {
+    around.target = clamp(a, ...LIMITS.around);
+    const aside = Math.max(0, Math.sin((around.target - EYE) * RAD));
+    const lowest = Math.max(LIMITS.height[0], Math.atan((-FLOOR * aside) / LEFTMOST) / RAD);
+    height.target = clamp(h, lowest, LIMITS.height[1]);
+  };
+
+  const way = () => {
+    const low = 1 - (1 - rise) ** 3;
+    return direction(around.x - 26 * (1 - low), mix(13, height.x, low), toLight);
+  };
+
+  return {
+    around,
+    height,
+    aim,
+    /** Unit vector to the lamp, as it is now. */
+    way,
+    /** The hand carries the end of the shadow of the globe over the floor, by so much from where it was. */
+    carry(from: { around: number; height: number }, x: number, z: number) {
+      direction(from.around, from.height, toLight);
+      const drop = FLOOR / toLight.y;
+      side.set(toLight.x * drop + x, FLOOR, toLight.z * drop + z).negate().normalize();
+      aim(Math.atan2(side.x, side.z) / RAD, Math.asin(side.y) / RAD);
+    },
+    /** 0: off. 1: in its place. The shadows are born long and run to where they belong. */
+    setRise(t: number) {
+      rise = t;
+    },
+    write(u: LightUniforms) {
+      const now = way();
+      const day = clamp01(rise * 1.8) ** 1.5;
+      u.uLamp.value.copy(now).multiplyScalar(LAMP.distance);
+      u.uDay.value = day;
+      u.uTableSun.value.copy(u.uTint.value).multiply(SUN).multiplyScalar(now.y * day);
+      u.uTableRoom.value.copy(TABLE_SHADE).lerp(TABLE_ROOM, day);
+      // With the lamp off the eye gets used to the dark: the model still has to be read.
+      u.uFill.value.copy(FILL).multiplyScalar(3 - 2 * day);
+      u.uWindowLight.value.copy(WINDOW_LIGHT).multiplyScalar(day);
+      u.uTops.value.copy(TOPS).multiplyScalar(0.18 + 0.82 * day);
+      direction(Math.max(around.x + WINDOW.aside, WINDOW.farthest), WINDOW.height + (height.x - LAMP.height) * 0.4, pane);
+      side.set(pane.z, 0, -pane.x).normalize();
+      up.crossVectors(pane, side);
+      u.uWindow.value.set(side.x, up.x, pane.x, side.y, up.y, pane.y, side.z, up.z, pane.z);
+      u.uStain.value.x = (around.x - LAMP.around) * 0.018;
+      u.uStain.value.y = (height.x - LAMP.height) * 0.05;
+
+      centre.copy(u.uRingAxis.value).multiplyScalar(RING.y).add(u.uRingCentre.value);
+      const past = (FLOOR - u.uLamp.value.y) / (centre.y - u.uLamp.value.y);
+      centre.sub(u.uLamp.value).multiplyScalar(past).add(u.uLamp.value);
+      u.uRingShade.value.set(centre.x, centre.z, RINGS_OUTER * past, 0);
+      const lean = Math.min(0.6, 1.3 / Math.hypot(centre.x, centre.z)) * day;
+      u.uCanopy.value.x = centre.x * lean;
+      u.uCanopy.value.y = centre.z * lean;
+    }
+  };
+}
+export type Lamp = ReturnType<typeof createLamp>;

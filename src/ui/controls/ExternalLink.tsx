@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react';
 import { useI18n } from '../../i18n/i18n';
 
 interface ExternalLinkProps {
   href: string;
   className?: string;
-  children: React.ReactNode;
+  children: ReactNode;
 }
 
 export function ExternalLink({ href, className = 'button', children }: ExternalLinkProps) {

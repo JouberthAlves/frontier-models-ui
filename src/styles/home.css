@@ -1,0 +1,66 @@
+/* The opening, measured on _spec/garagem/mock.webp (2000 px wide: 1 u = 20 px of it). */
+.home { position: absolute; inset: 0 auto 0 var(--left); display: flex; flex-direction: column; align-items: flex-start; }
+/* What the window has over the composition goes two thirds above it and one third below, as in the mockup. */
+.home::before { content: ''; flex: 64 0 0; }
+.home::after { content: ''; flex: 36 0 0; }
+
+/* Same setting as the name of the entry, which lands exactly here. */
+.title { font-size: calc(8.75 * var(--u)); font-weight: 735; font-stretch: 74.5%; line-height: 0.89; letter-spacing: -0.0165em; }
+.title span { display: block; width: max-content; }
+.home__line { margin: calc(1.27 * var(--u)) 0 0 calc(0.26 * var(--u)); font-size: max(1.49 * var(--u), 16px); font-weight: 420; line-height: 1.25; letter-spacing: 0.012em; white-space: nowrap; }
+
+.menu { position: relative; margin: calc(2.2 * var(--u)) 0 0 calc(-0.68 * var(--u)); }
+.menu a { position: relative; display: flex; align-items: center; width: max-content; height: max(4.11 * var(--u), 44px); padding: 0 calc(1.32 * var(--u)) 0 calc(1.05 * var(--u)); border-radius: 10px; font-size: max(2.82 * var(--u), 22px); font-weight: 685; font-stretch: 73%; line-height: 1; letter-spacing: -0.003em; white-space: nowrap; text-decoration: none; }
+.menu a:active { translate: 0 1px; }
+.menu__tag { position: absolute; left: 0; top: 0; height: max(4.11 * var(--u), 44px); border-radius: 10px; background: var(--cream); transition: transform 0.18s var(--glide), width 0.18s var(--glide); }
+.home__helper { margin: calc(0.68 * var(--u)) 0 0 calc(0.34 * var(--u)); font-size: max(1.1 * var(--u), 16px); font-weight: 430; letter-spacing: 0.014em; line-height: 1.25; white-space: nowrap; }
+
+/* ---------- language, on every screen ---------- */
+.language { position: absolute; top: calc(max(2.3 * var(--u), 24px) - 22px + env(safe-area-inset-top)); right: calc(max(2.46 * var(--u), 18px) - 10px); display: flex; font-size: max(1.12 * var(--u), 16px); }
+.language button { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 10px; margin-left: max(1.95 * var(--u) - 20px, 0px); border-radius: 6px; font-weight: 560; line-height: 1; }
+.language span { padding: 0.3em 0 0.24em; border-bottom: 2.5px solid transparent; }
+.language [aria-pressed='true'] span { border-color: currentColor; }
+
+/* ---------- by the pieces ---------- */
+/* Standing on the grip: the tag hangs under it, a little to the left. */
+.crank { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.crank .tag { position: absolute; left: calc(-1.1 * var(--u)); top: calc(3.25 * var(--u)); translate: -50% -50%; border-radius: 7px; }
+.crank .tag::after { content: ''; position: absolute; inset: -4px -4px -18px; }
+.crank:focus-visible { outline: none; box-shadow: none; }
+/* The tag is cream and the base black: here the two lines change places. */
+.crank:focus-visible .tag { box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--cream); }
+.light-hint { position: absolute; left: 0; top: 0; }
+.light-hint .tag { width: max-content; translate: -100% -50%; }
+
+.slider { position: absolute; left: 0; top: 0; border-radius: 12px; }
+.slider.is-round { border-radius: 50%; }
+.slider:focus-visible { outline-offset: 4px; box-shadow: 0 0 0 4px var(--cream); }
+
+/* ---------- a phone on its side ---------- */
+@media (max-height: 419.98px) and (min-aspect-ratio: 1/1) {
+  .title { font-size: min(8.75 * var(--u), 15svh); }
+  .home__line { margin: 8px 0 0 1px; }
+  .menu { margin-top: 8px; }
+  .home__helper { display: none; }
+}
+
+/* ---------- upright: model on top, name under it, menu in one strip ---------- */
+@media (max-aspect-ratio: 1/1) {
+  :root { --left: max(4.6vw, 18px); }
+  .home { inset: 0 0 0 0; padding: 0 var(--left) calc(max(1.4svh, 10px) + env(safe-area-inset-bottom)); }
+  .home::before { flex: 1 0 0; }
+  .home::after { display: none; }
+  .home__name { width: max-content; }
+  .title { font-size: min(18.4vw, 10.2svh); }
+  .home__line { margin: max(0.9svh, 6px) 0 0 1px; font-size: clamp(16px, 2.6vw, 24px); }
+  .menu { align-self: stretch; margin: max(1.6svh, 10px) -12px 0; }
+  .menu ul { display: flex; justify-content: space-between; }
+  .menu a { height: max(5svh, 48px); padding: 0 12px; font-size: clamp(17px, 4.5vw, 32px); }
+  .menu__tag { height: max(5svh, 48px); opacity: 0; transition: opacity 0.12s, transform 0.18s var(--glide), width 0.18s var(--glide); }
+  .menu__tag.is-pointed { opacity: 1; }
+  .home__helper { display: none; }
+  .crank .tag { left: 0; top: max(4.4vw, 34px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .menu__tag { transition: opacity 0.12s; }
+}

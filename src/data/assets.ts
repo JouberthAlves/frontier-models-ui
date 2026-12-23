@@ -1,6 +1,6 @@
 import { isSmallScreen } from '../lib/motion';
 import type { Body } from '../state/store';
-import { orbitArena, racingArena } from './archive';
+import { racingArena } from './archive';
 
 const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -11,7 +11,7 @@ export const compact = isSmallScreen();
 export const lapSrc = (runId: string) => `${base}/laps/${runId}-${compact ? 1200 : 2400}.webp`;
 /** One of those photos, large, for an open game. */
 export const photoSrc = (runId: string, photo: number) => `${base}/laps/${runId}/${photo}.webp`;
-/** ms the lap rests on a photo, or the dome on an open planet, before the large files are fetched. */
+/** ms the lap rests on a photo, or the globe on an open planet, before the large files are fetched. */
 export const REST = 150;
 
 export const planetSrc = (runId: string, body: Body) =>
@@ -27,5 +27,11 @@ export const ringsSrc = (runId: string) => `${base}/planets/${runId}/saturn-ring
 export const thumbSrc = (runId: string) => `${base}/thumbs/${runId}.webp`;
 export const audioSrc = (runId: string) => `${base}/audio/${runId}.mp3`;
 
+/** The picture that goes inside the drawing of the circuit. */
+export const coverSrc = (runId: string) => `${base}/covers/${runId}.webp`;
+
+/** The paper of the globe: the Earths of all the authors, one wedge each (scripts/globe.mjs). */
+export const globeSrc = `${base}/globe/earth-${compact ? 1024 : 2048}.webp`;
+
 /** Pictures of the first screen: what the entry waits for. */
-export const firstPictures = [...racingArena.map(run => lapSrc(run.id)), ...orbitArena.map(run => planetSrc(run.id, 'earth'))];
+export const firstPictures = [globeSrc, ...racingArena.map(run => lapSrc(run.id))];

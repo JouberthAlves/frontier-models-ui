@@ -59,7 +59,7 @@ const arena = (benchmark: Benchmark) =>
 export const racingArena = arena('racing');
 export const orbitArena = arena('orbitarium');
 
-/** The two prompts in use today, Racing first: the ones the dome projects. */
+/** The two prompts in use today, Racing first: the ones in the drawer. */
 export const promptKeys = [archive.benchmarks.racing.currentPrompt, archive.benchmarks.orbitarium.currentPrompt].filter(key => key !== null);
 
 /** Runs outside the current arenas, in RUNS.json order. */

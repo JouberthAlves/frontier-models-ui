@@ -1,3 +1,5 @@
+const NUMBERS = ['Zero', 'Um', 'Dois', 'Três', 'Quatro', 'Cinco', 'Seis', 'Sete', 'Oito', 'Nove', 'Dez', 'Onze', 'Doze'];
+const inWords = (n: number) => NUMBERS[n] ?? String(n);
 const inDegrees = (angle: number) => `${angle} ${Math.abs(angle) === 1 ? 'grau' : 'graus'}`;
 
 export const pt = {
@@ -15,15 +17,12 @@ export const pt = {
   entry: {
     count: (arrived: number, total: number) => `${arrived} de ${total} imagens`
   },
-  notice: {
-    still: 'Sala parada: aqui as projeções são fotos. Tudo funciona pelos botões.',
-    calm: 'Movimento reduzido: a sala troca de cena sem viajar com a câmera.',
-    close: 'Fechar aviso'
-  },
   sliders: {
-    globe: 'Girar o globo: autor projetado',
+    globe: 'Girar o globo: autor da frente',
     rings: 'Girar os anéis: posição na volta',
     at: (zone: string, photo: number, total: number) => `${zone}, foto ${photo} de ${total}`,
+    light: 'Mover a luz em volta da mesa',
+    sun: (around: number, height: number) => `${inDegrees(around)} em volta da mesa, ${inDegrees(height)} de altura`,
     planet: {
       earth: 'Girar o planeta Terra',
       moon: 'Girar a Lua',
@@ -35,20 +34,24 @@ export const pt = {
   },
   home: {
     line: (projects: number) => `Dois pedidos, ${projects}\u00a0projetos.`,
-    hint: 'Gire o globo ou os anéis.',
-    hintStill: 'Escolha um jogo ou um autor.',
-    seeEarth: 'Ver a Terra dele'
+    racing: (games: number) => `${inWords(games)} jogos, um em cada anel.`,
+    orbitarium: (authors: number) => `${inWords(authors)} Sistemas Solares, um em cada gomo.`,
+    prompts: 'O texto que os modelos recebem.',
+    archive: 'As versões antigas e o lugar das próximas.',
+    crank: 'Gire',
+    crankLabel: 'Gire a manivela',
+    light: 'Arraste a mesa para mover a luz'
   },
   racing: {
     line: (games: number) => `${games} jogos no mesmo trecho da volta.`,
     size: (length: string, climb: number) => `${length}, ${climb}\u00a0m\u00a0de\u00a0subida`,
-    invented: 'Cada um inventou a sua pista.',
+    invented: 'Cada um inventou a sua pista',
     tracks: (games: number, track: string, model: string) => `Os traçados dos ${games} jogos, na mesma escala. Em destaque: ${track}, de ${model}.`,
     zones: 'Trecho da volta',
     zoneNames: ['Orla', 'Falésia', 'Vila', 'Bosque'],
-    above: 'Jogos de cima',
-    below: 'Jogos de baixo',
-    next: 'Próximo jogo'
+    previous: 'Jogo anterior',
+    following: 'Próximo jogo',
+    next: 'Lugar do próximo jogo'
   },
   race: {
     pair: 'No mesmo trecho da volta.',
@@ -66,7 +69,6 @@ export const pt = {
   },
   orbitarium: {
     line: (authors: number) => `${authors} autores. Gire o globo para trocar.`,
-    lineStill: (authors: number) => `${authors} autores. Escolha um na lista.`,
     authors: 'Autores do globo',
     next: 'Próximo modelo'
   },
@@ -75,7 +77,7 @@ export const pt = {
     pair: (body: string) => `${body}: metade esquerda e metade direita.`,
     drag: 'Arraste para girar.',
     dragPair: 'Arraste para girar as duas.',
-    bodies: 'Astro projetado',
+    bodies: 'Astro no globo',
     bodyNames: { earth: 'Terra', moon: 'Lua', mars: 'Marte', jupiter: 'Júpiter', saturn: 'Saturno' }
   },
   actions: {
@@ -88,7 +90,7 @@ export const pt = {
   },
   prompts: {
     line: 'O texto que os modelos recebem.',
-    choose: 'Pedido projetado',
+    choose: 'Pedido no papel',
     original: 'No original:',
     received: (names: string, several: boolean, version: string) => `${names} ${several ? 'receberam' : 'recebeu'} o ${version}.`,
     generation: (projects: number) => `Os ${projects} Orbitariums de hoje são da geração do V2. O arquivo não confirma o pedido exato de cada um.`,

@@ -10,7 +10,7 @@ export function promptLabel(key: string): string {
 export type Jump = 'rivals' | 'coast' | 'night' | 'space';
 export type Segment = string | { to: Jump; text: string };
 
-/** Opening of each prompt the dome projects. English is the exact text: racing-v4.md, section 0, and frontier-v2.md, section 01. */
+/** Opening of each prompt, as the paper of the drawer shows it. English is the exact text: racing-v4.md, section 0, and frontier-v2.md, section 01. */
 const EXCERPTS: Record<string, Record<Lang, Segment[]>> = {
   'racing-v4': {
     pt: [

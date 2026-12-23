@@ -1,7 +1,7 @@
 import data from '../data/archive.json';
 
 // The projects as plain links, written into index.html by vite.config.ts: for whoever reads the page
-// without JavaScript. It sits in #root, under the plate, and React replaces it.
+// without JavaScript. It sits in #root, under the entry, and React replaces it.
 
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 const current = data.runs.filter(run => run.category === 'current');

@@ -1,125 +1,174 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { orbitArena } from '../data/archive';
-import { PHOTOS, TILT_Z } from '../dome/geometry';
 import { useI18n } from '../i18n/i18n';
-import type { Frame } from '../dome/types';
-import { go, openAuthor, setAuthor, useStore } from '../state/store';
-import { room } from './room';
+import { PHOTOS } from '../lib/lap';
+import { go, openAuthor, useStore } from '../state/store';
+import type { Frame, Target } from '../studio/types';
+import { stage } from './stage';
 
 const STEPS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 };
+/** Two directions in one handle: the light goes around the table and up, the open planet turns and tilts. */
+const PUSHES: Record<string, [number, number]> = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+const LIGHT_STEP = [10, 5];
+const PLANET_STEP = 15;
+/** Smallest side of a handle, in px. */
+const TARGET = 44;
 
-/** Degrees of the open planet per arrow: to the right, and its north to the viewer. */
-const TURNS: Record<string, [number, number]> = { ArrowRight: [15, 0], ArrowLeft: [-15, 0], ArrowDown: [0, 15], ArrowUp: [0, -15] };
+/** Lean of the rings on screen at the start, in radians. */
+const LEAN = 0.24;
 
-/** The globe, the rings and the open planet for the keyboard: invisible handles over the pieces, which the mouse ignores. */
-export function Sliders() {
+const fit = ({ style }: HTMLElement, x: number, y: number, w: number, h: number, turn = 0) => {
+  const [across, down] = [Math.max(w, TARGET), Math.max(h, TARGET)];
+  style.transform = `translate(${x - (across - w) / 2}px, ${y - (down - h) / 2}px) rotate(${turn}rad)`;
+  style.width = `${across}px`;
+  style.height = `${down}px`;
+};
+/** The leaning ellipse that a box was drawn around: its two diameters. */
+function ellipseIn({ w, h }: { w: number; h: number }): [number, number] {
+  const [c, s] = [Math.cos(LEAN) ** 2, Math.sin(LEAN) ** 2];
+  const long = Math.sqrt(Math.max(0, w * w * c - h * h * s) / (c - s));
+  const short = Math.sqrt(Math.max(0, h * h * c - w * w * s) / (c - s));
+  return [long, short];
+}
+const say = (handle: HTMLElement, now: number, text: string) => {
+  if (handle.getAttribute('aria-valuetext') === text) return;
+  handle.setAttribute('aria-valuenow', String(now));
+  handle.setAttribute('aria-valuetext', text);
+};
+
+/** The globe, the rings, the open planet and the light for the keyboard: invisible handles over the pieces,
+ *  which the mouse ignores. */
+export function Sliders({ onLight }: { onLight: () => void }) {
   const { t } = useI18n();
+  const place = useStore(state => state.place);
+  const home = place === 'home';
   const author = useStore(state => state.author);
   const body = useStore(state => state.body);
   const globe = useRef<HTMLDivElement>(null);
   const rings = useRef<HTMLDivElement>(null);
   const planet = useRef<HTMLDivElement>(null);
-  const photo = useRef(-1);
+  const light = useRef<HTMLDivElement>(null);
 
   useEffect(
     () =>
-      room.follow(frame => {
-        if (!globe.current || !rings.current) return;
-        turnTo(planet.current, frame, t.sliders.degrees);
+      stage.follow((frame: Frame) => {
         const { x, y, r } = frame.globe;
-        const still = r === 0;
-        if (still && (document.activeElement === globe.current || document.activeElement === rings.current)) document.querySelector('h1')?.focus({ preventScroll: true });
-        globe.current.hidden = rings.current.hidden = still;
-        if (still) return;
-        fit(globe.current, x - r, y - r, 2 * r, 2 * r);
-        fit(rings.current, frame.rings.x, frame.rings.y + 0.08 * frame.rings.w, frame.rings.w, frame.rings.h, `rotate(${-TILT_Z}rad) scale(1.1)`);
-        if (frame.photo === photo.current) return;
-        photo.current = frame.photo;
-        rings.current.setAttribute('aria-valuenow', String(frame.photo + 1));
-        rings.current.setAttribute('aria-valuetext', t.sliders.at(t.racing.zoneNames[frame.zone], frame.photo + 1, PHOTOS));
+        for (const handle of [globe.current, planet.current]) if (handle) fit(handle, x - r, y - r, 2 * r, 2 * r);
+        if (home && globe.current) {
+          const front = frame.wedges.reduce((best, { facing }, i) => (facing > frame.wedges[best].facing ? i : best), 0);
+          say(globe.current, front + 1, orbitArena[front].model);
+        }
+        if (planet.current) say(planet.current, frame.spin.turn, t.sliders.degrees(frame.spin.turn, frame.spin.tilt));
+        if (rings.current) {
+          const { x: left, y: top, w, h } = frame.rings;
+          const [long, short] = home ? ellipseIn(frame.rings) : [w, h];
+          fit(rings.current, left + (w - long) / 2, top + (h - short) / 2, long, short, home ? LEAN : 0);
+          say(rings.current, frame.photo + 1, t.sliders.at(t.racing.zoneNames[frame.zone], frame.photo + 1, PHOTOS));
+        }
+        if (light.current) {
+          // On the table, over the shadow of the rings, between the globe and the text.
+          const { around, height } = frame.light;
+          fit(light.current, x - 1.9 * r - TARGET / 2, y + 1.55 * r - TARGET / 2, TARGET, TARGET);
+          say(light.current, Math.round(around), t.sliders.sun(Math.round(around), Math.round(height)));
+        }
       }),
-    [t]
+    [t, place, home]
   );
 
-  const onKey = (turn: (step: number) => void, toEnd: (last: boolean, now: number) => void, enter: () => void) => (event: KeyboardEvent) => {
+  const pointsAt = (target: Target) => ({
+    onFocus: () => stage.studio?.point(target),
+    onBlur: () => stage.studio?.point(null)
+  });
+  const onKey = (turn: (step: number) => void, toEnd: (last: boolean, now: number) => void, enter?: () => void) => (event: KeyboardEvent) => {
     const step = STEPS[event.key];
     if (step) turn(step);
     else if (event.key === 'Home' || event.key === 'End') toEnd(event.key === 'End', Number(event.currentTarget.getAttribute('aria-valuenow')));
-    else if (event.key === 'Enter' || event.key === ' ') enter();
+    else if (enter && (event.key === 'Enter' || event.key === ' ')) enter();
+    else return;
+    event.preventDefault();
+  };
+  const onPush = (push: (across: number, up: number) => void, reset: () => void) => (event: KeyboardEvent) => {
+    const move = PUSHES[event.key];
+    if (move) push(...move);
+    else if (event.key === 'Home') reset();
     else return;
     event.preventDefault();
   };
 
   return (
     <>
+      {(home || place === 'orbitarium') && (
+        <div
+          ref={globe}
+          className="slider is-round"
+          role="slider"
+          tabIndex={0}
+          aria-label={t.sliders.globe}
+          aria-valuemin={1}
+          aria-valuemax={orbitArena.length}
+          aria-valuenow={author + 1}
+          aria-valuetext={orbitArena[author].model}
+          onKeyDown={onKey(
+            step => stage.studio?.turnGlobe(Math.sign(step)),
+            (last, now) => stage.studio?.turnGlobe((last ? orbitArena.length : 1) - now),
+            () => {
+              if (!home) return openAuthor(author);
+              stage.studio?.turnGlobe(0);
+              go('orbitarium');
+            }
+          )}
+          {...pointsAt({ kind: 'wedge', index: author })}
+        />
+      )}
+      {(home || place === 'racing' || place === 'race') && (
+        <div
+          ref={rings}
+          className={`slider ${home ? 'is-round' : ''}`}
+          role="slider"
+          tabIndex={0}
+          aria-label={t.sliders.rings}
+          aria-valuemin={1}
+          aria-valuemax={PHOTOS}
+          onKeyDown={onKey(
+            step => stage.studio?.turnRings(step),
+            (last, now) => stage.studio?.turnRings((last ? PHOTOS : 1) - now),
+            home ? () => go('racing') : undefined
+          )}
+        />
+      )}
+      {place === 'author' && (
+        <div
+          ref={planet}
+          className="slider is-round"
+          role="slider"
+          tabIndex={0}
+          aria-label={t.sliders.planet[body]}
+          aria-valuemin={-180}
+          aria-valuemax={180}
+          onKeyDown={onPush(
+            (across, up) => stage.studio?.turnPlanet(across * PLANET_STEP, up * -PLANET_STEP),
+            () => stage.studio?.resetPlanet()
+          )}
+          {...pointsAt({ kind: 'planet' })}
+        />
+      )}
       <div
-        ref={globe}
-        hidden
-        className="slider"
+        ref={light}
+        className="slider is-round"
         role="slider"
         tabIndex={0}
-        aria-label={t.sliders.globe}
-        aria-valuemin={1}
-        aria-valuemax={orbitArena.length}
-        aria-valuenow={author + 1}
-        aria-valuetext={orbitArena[author].model}
-        onKeyDown={onKey(
-          step => setAuthor(author + Math.sign(step)),
-          last => setAuthor(last ? orbitArena.length - 1 : 0),
-          () => openAuthor(author)
-        )}
-      />
-      <div
-        ref={rings}
-        hidden
-        className="slider"
-        role="slider"
-        tabIndex={0}
-        aria-label={t.sliders.rings}
-        aria-valuemin={1}
-        aria-valuemax={PHOTOS}
-        onKeyDown={onKey(
-          step => room.dome?.turnRings(step),
-          (last, now) => room.dome?.turnRings((last ? PHOTOS : 1) - now),
-          () => go('racing')
-        )}
-      />
-      <div
-        ref={planet}
-        hidden
-        className="slider"
-        role="slider"
-        tabIndex={0}
-        aria-label={t.sliders.planet[body]}
+        aria-label={t.sliders.light}
         aria-valuemin={-180}
         aria-valuemax={180}
-        onKeyDown={event => {
-          const turn = TURNS[event.key];
-          if (turn) room.dome?.turnPlanet(...turn);
-          else if (event.key === 'Home') room.dome?.turnPlanet();
-          else return;
-          event.preventDefault();
-        }}
+        onKeyDown={onPush(
+          (across, up) => {
+            stage.studio?.moveLight(across * LIGHT_STEP[0], up * LIGHT_STEP[1]);
+            onLight();
+          },
+          () => stage.studio?.resetLight()
+        )}
+        {...pointsAt({ kind: 'table' })}
       />
     </>
   );
-}
-
-/** Follows the disc of the open planet. */
-function turnTo(handle: HTMLElement | null, { planet, spin }: Frame, degrees: (turn: number, tilt: number) => string) {
-  if (!handle) return;
-  if (!spin.r && document.activeElement === handle) document.querySelector('h1')?.focus({ preventScroll: true });
-  handle.hidden = !spin.r;
-  if (!spin.r) return;
-  fit(handle, planet.x - spin.r, planet.y - spin.r, 2 * spin.r, 2 * spin.r);
-  const text = degrees(spin.turn, spin.tilt);
-  if (handle.getAttribute('aria-valuetext') === text) return;
-  handle.setAttribute('aria-valuenow', String(spin.turn));
-  handle.setAttribute('aria-valuetext', text);
-}
-
-function fit({ style }: HTMLElement, x: number, y: number, w: number, h: number, turn = '') {
-  style.transform = `translate(${x}px, ${y}px) ${turn}`;
-  style.width = `${w}px`;
-  style.height = `${h}px`;
 }

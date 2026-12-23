@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 import { plateHtml } from './src/entry/plate';
 import { readableHtml } from './src/entry/readable';
 
-/** Writes into index.html what must be there before any script or style file arrives: the entry plate and the project list. */
+/** Writes into index.html what must be there before any script or style file arrives: the entry and the project list. */
 const inlineEntry = (): Plugin => ({
   name: 'inline-entry',
   transformIndexHtml: {
@@ -17,7 +17,7 @@ const inlineEntry = (): Plugin => ({
   }
 });
 
-/** The plate is the first thing on screen: the style sheet goes inside index.html, so nothing holds the plate back,
+/** The entry is the first thing on screen: the style sheet goes inside index.html, so nothing holds it back,
  *  and its letters start to download with the page instead of after the style. */
 const firstPaint = (): Plugin => ({
   name: 'first-paint',
