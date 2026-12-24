@@ -35,5 +35,6 @@ ${projects(lang, 'racing', race.play)}
 ${projects(lang, 'orbitarium', actions.open)}
 <h2>${places.prompts}</h2>
 <ul>${prompt(lang, 'racing')}${prompt(lang, 'orbitarium')}</ul>
-<p><a href="${PATHS[other]}" hreflang="${TAGS[other]}" lang="${TAGS[other]}">${TEXTS[other].meta.here}</a></p></main>`;
+<p><a href="${PATHS[other]}" hreflang="${TAGS[other]}" lang="${TAGS[other]}">${TEXTS[other].meta.here}</a></p>
+<p>${home.made}</p></main>`;
 }

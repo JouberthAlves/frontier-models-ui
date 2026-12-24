@@ -51,6 +51,7 @@ export const pt = {
   },
   home: {
     line: (projects: number) => `Dois pedidos, ${projects}\u00a0projetos.`,
+    made: 'Esta página foi feita com Opus 5.6 extra.',
     racing: (games: number) => `${inWords(games)} jogos de corrida feitos por IA, um em cada anel.`,
     orbitarium: (authors: number) => `${inWords(authors)} Sistemas Solares feitos por IA, um em cada gomo.`,
     prompts: 'O que foi pedido aos modelos de IA.',

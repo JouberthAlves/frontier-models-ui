@@ -14,6 +14,15 @@
 .menu a:active { translate: 0 1px; }
 .menu__tag { position: absolute; left: 0; top: 0; height: max(4.11 * var(--u), 44px); border-radius: 10px; background: var(--cream); transition: transform 0.18s var(--glide), width 0.18s var(--glide); }
 .home__helper { margin: calc(0.68 * var(--u)) 0 0 calc(0.34 * var(--u)); font-size: max(1.1 * var(--u), 16px); font-weight: 430; letter-spacing: 0.014em; line-height: 1.25; white-space: nowrap; }
+/* Who made the page: a line at the foot, as far from it as the languages are from the top. Out of the column, which stays as approved. */
+.home__made { position: absolute; left: calc(0.34 * var(--u)); bottom: calc(max(2.3 * var(--u), 24px) - 0.6em + env(safe-area-inset-bottom)); font-size: max(0.98 * var(--u), 14px); font-weight: 430; letter-spacing: 0.014em; line-height: 1.2; white-space: nowrap; }
+/* Too low for it: the column comes down to the foot. */
+@media (max-height: 519.98px) and (min-aspect-ratio: 1/1) {
+  .home__made { display: none; }
+}
+@media (max-height: 569.98px) and (min-aspect-ratio: 1/1) {
+  .has-notice .home__made { display: none; }
+}
 
 /* ---------- the guide and the languages, on every screen ---------- */
 .language { position: absolute; top: calc(max(2.3 * var(--u), 24px) - 22px + env(safe-area-inset-top)); right: calc(max(2.46 * var(--u), 18px) - 10px); display: flex; font-size: max(1.12 * var(--u), 16px); }
@@ -52,6 +61,7 @@
   .home__name { width: max-content; }
   .title { font-size: min(18.4vw, 10.2svh); }
   .home__line { margin: max(0.9svh, 6px) 0 0 1px; font-size: clamp(16px, 2.6vw, 24px); }
+  .home__made { position: static; margin: max(0.4svh, 3px) 0 0 1px; font-size: clamp(14px, 2.2vw, 20px); }
   .menu { align-self: stretch; margin: max(1.6svh, 10px) -12px 0; }
   .menu ul { display: flex; justify-content: space-between; }
   .menu a { height: max(5svh, 48px); padding: 0 12px; font-size: clamp(17px, 4.5vw, 32px); }

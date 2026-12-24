@@ -68,6 +68,7 @@ export function Home({ titleRef, columnRef }: PlaceProps) {
         </h1>
         <p className="home__line appear">{t.home.line(racingArena.length + orbitArena.length)}</p>
       </div>
+      <p className="home__made appear">{t.home.made}</p>
       <nav className="menu appear" aria-label={t.sections} onPointerLeave={() => answer(null)}>
         <span ref={tag} className={`menu__tag ${pointed ? 'is-pointed' : ''}`} aria-hidden="true" />
         <ul ref={menu}>

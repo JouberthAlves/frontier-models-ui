@@ -49,6 +49,7 @@ export const en: Dict = {
   },
   home: {
     line: projects => `Two prompts, ${projects}\u00a0projects.`,
+    made: 'This page was made with Opus 5.6 extra.',
     racing: games => `${inWords(games)} racing games made by AI, one on each ring.`,
     orbitarium: authors => `${inWords(authors)} Solar Systems made by AI, one on each wedge.`,
     prompts: 'What the AI models were asked for.',

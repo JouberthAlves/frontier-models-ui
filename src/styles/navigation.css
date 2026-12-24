@@ -41,11 +41,11 @@
 }
 
 /* The opening again, from another place: its words come when the model has left the room they need. */
-.was-inside .ui .home :is(.title, .home__line, .menu, .home__helper) { animation: appear 0.4s 0.45s both; }
+.was-inside .ui .home :is(.title, .home__line, .home__made, .menu, .home__helper) { animation: appear 0.4s 0.45s both; }
 .was-inside .ui .crank .tag { animation-delay: 0.9s; }
 /* From the old runs the model crosses the whole page, right over where the words go. */
 @media (min-aspect-ratio: 1/1) and (prefers-reduced-motion: no-preference) {
-  .ui[data-from='archive']:not(.is-waiting) .arrives, .was-inside .ui[data-from='archive'] .home :is(.title, .home__line, .menu, .home__helper) { animation-delay: 0.8s; }
+  .ui[data-from='archive']:not(.is-waiting) .arrives, .was-inside .ui[data-from='archive'] .home :is(.title, .home__line, .home__made, .menu, .home__helper) { animation-delay: 0.8s; }
 }
 
 @media (max-aspect-ratio: 1/1) {
@@ -64,5 +64,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .rows, .rows.is-home, .rows__menu .menu__tag { transition: none; }
-  .was-inside .ui .home :is(.title, .home__line, .menu, .home__helper) { animation-duration: 0.2s; animation-delay: 0s; }
+  .was-inside .ui .home :is(.title, .home__line, .home__made, .menu, .home__helper) { animation-duration: 0.2s; animation-delay: 0s; }
 }
