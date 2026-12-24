@@ -21,10 +21,10 @@ A abertura foi aprovada pelo dono e é a régua das outras telas: mesma mesa, me
 1. **Nada de ranking.** Nenhuma nota, posição, pódio, vencedor ou "melhor", na tela, no código ou nos dados. Nunca mostrar FPS, contagem de testes nem `reported_verification`. Ordem de exibição = `current_arena` do `RUNS.json`.
 2. **Nunca escrever no repo de benchmarks.** O sync só lê, com `git show` e `git ls-tree`.
 3. **Link de código** sempre para a cópia arquivada, no commit de `archive.json`, nunca para o repo de origem do modelo.
-4. **Não inventar o pedido.** Quem recebeu o quê sai do campo `prompt` do `RUNS.json`. Quatro Orbitariums atuais receberam o V3. Sobre os outros o arquivo não confirma o pedido: dizer "da geração do V2", nunca "recebeu o V2".
+4. **Não inventar o pedido.** Quem recebeu o quê sai do campo `prompt` do `RUNS.json`. Quatro Orbitariums atuais receberam o V3. Sobre os outros o arquivo só diz que são anteriores ao V3 e que o pedido não está confirmado: escrever isso, nunca "recebeu o V2" nem "da geração do V2".
 5. **PT e EN completos.** Todo texto da tela vive em `src/i18n` (o tipo do inglês é o do português: faltou texto, não compila). Os trechos dos pedidos vivem em `src/data/prompts.ts`, e o inglês deles é o texto exato do original.
 6. **Tudo por teclado e por botão.** O que a mão faz na maquete também existe em HTML. Alvo de 44 px, foco visível.
-7. Nenhum arquivo de código passa de 500 linhas. Código, nomes e comentários em inglês; comentário só quando o motivo não é óbvio. Na mesma pasta, dois nomes nunca diferem só em maiúscula (`Room.tsx` e `room.ts`): no Windows e no macOS o import pega o errado.
+7. Nenhum arquivo de código passa de 500 linhas. Código, nomes e comentários em inglês; comentário só quando o motivo não é óbvio. Na mesma pasta, dois nomes nunca diferem só em maiúscula (`Room.tsx` e `room.ts`): no Windows e no macOS o import pega o errado. O `npm run lint` para se houver um par.
 8. Sem travessão nos textos do site. Nada abaixo de 14 px; texto corrido a partir de 16 px.
 9. Cor própria só em três coisas: tinta `#181918`, creme `#eee8df` e vermelho `#b3261a` (pega da manivela e ponto do traçado). O resto da cor vem das fotos e dos planetas.
 10. A página nunca rola, e nada passa da largura da janela de 375 a 1920 px.
@@ -37,7 +37,7 @@ A abertura foi aprovada pelo dono e é a régua das outras telas: mesma mesa, me
 | `src/state/` | Lugar e escolhas (`store.ts`), ligados ao endereço (`routes.ts`); os eventos do motor (`studioEvents.ts`); o som da volta (`lapSound.ts`); o guia (`guide.ts`); com ou sem placa de vídeo (`version.ts`) |
 | `src/studio/` | O motor 3D, sem React. Recebe estado e medidas, devolve eventos e posições. Nunca escreve texto na tela |
 | `src/ui/` | O HTML por cima: `places/` (uma página por lugar), `stage.ts` (a única porta para o motor), `useStage.ts` (mede a página), `lay.ts` (põe HTML em cima de uma peça), `Handles.tsx` (as peças pelo teclado), `Guide.tsx` e `guide/` (as dicas, só para quem disse sim), `still/` (a versão com fotos) |
-| `src/data/` | `archive.json`, `tracks.json` e `planetPoses.json` (gerados), e as funções que os leem. Endereços de imagem e som em `assets.ts` |
+| `src/data/` | `archive.json`, `tracks.json` e `planetPoses.json` (gerados), e as funções que os leem. Endereços de imagem e som em `assets.ts`, sempre por `fileAt` (`address.ts`): o build põe neles uma soma do que há em cada pasta de `public`, e por isso o navegador pode guardar tudo por um ano (`vercel.json`) |
 | `src/i18n/` | Os textos: um arquivo por lugar, com PT e EN juntos; o que é de todos em `pt.ts` e `en.ts` |
 | `src/styles/` | CSS puro. Cores e medidas em `:root`, em `base.css`; `1 u` é um centésimo da largura da composição 16:9 |
 | `src/lib/` | Conta, imagens, conexão, placa de vídeo, movimento reduzido |
@@ -99,6 +99,7 @@ Comandos completos no topo de cada script. Sempre nesta ordem, porque um passo l
 ## Antes de entregar
 
 - `npm run lint` (ESLint e tipos dos scripts) e `npm run build` (tipos do site e build) limpos.
+- As duas varreduras de `scripts/audit`, nos lugares em que se mexeu. **Texto:** com `npm run preview` ligado, `node scripts/audit/text.mjs --quick --states '^archive' --lights start,left,rightlow` mede o contraste de cada linha sobre o que está mesmo atrás dela, e o que foi cortado, em 14 janelas (`--photos --notice` para a versão sem placa de vídeo). **Fotos:** `node scripts/audit/photos.mjs --only archive,hand` compara cada foto e cada planeta com o arquivo de onde veio, com a luz em cinco posições. As duas dizem no topo as opções, e exigem o Playwright.
 - Os 7 lugares em 375, 390, 768, 1024, 1440 e 1920 de largura, em 1366 × 640 e em 844 × 390 (celular deitado), com `?3d` e sem.
 - Voltar e avançar do navegador, `Esc`, teclado inteiro, PT e EN, `prefers-reduced-motion`.
 - A abertura não muda sem o dono pedir. Mexeu em `studio/`, comparar com o print de antes.

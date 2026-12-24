@@ -35,6 +35,8 @@ export function createPick(camera: Camera, light: LightUniforms, pose: Pose) {
   const rod = new Vector3();
   const from = new Vector3();
 
+  let lastAround = 0;
+
   const go = (t: number) => hit.copy(ray).multiplyScalar(t).add(eye);
 
   /** Distance along the ray where it passes a capsule closer than `reach`, or Infinity. */
@@ -127,12 +129,16 @@ export function createPick(camera: Camera, light: LightUniforms, pose: Pose) {
       camera.ray(x, y, ray);
       return onPlane(0);
     },
-    /** Angle of the pointer around the crank, on the level of its arm. */
+    /** Angle of the pointer around the crank, on the level of its arm. Over the horizon that level is behind the lens:
+     *  the crank waits where it was. */
     onCrank(x: number, y: number): number {
       camera.ray(x, y, ray);
       const pivot = light.uRodA.value[3];
-      go((pivot.y - eye.y) / ray.y);
-      return Math.atan2(hit.z - pivot.z, hit.x - pivot.x);
+      const t = (pivot.y - eye.y) / ray.y;
+      if (!(t > 0)) return lastAround;
+      go(t);
+      lastAround = Math.atan2(hit.z - pivot.z, hit.x - pivot.x);
+      return lastAround;
     },
     /** `own`: what the current place has there besides the shared pieces. */
     at(x: number, y: number, own?: (eye: Vector3, ray: Vector3, offer: Offer) => void): Target {

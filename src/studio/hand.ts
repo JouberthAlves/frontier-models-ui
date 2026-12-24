@@ -1,7 +1,8 @@
-import { RAD, TAU } from '../lib/math';
+import { Vector3 } from 'three';
+import { clamp01, RAD, TAU } from '../lib/math';
 import type { Camera } from './camera';
 import type { Lamp, LightUniforms } from './lamp';
-import { PHOTO } from './measures';
+import { BASE, DRAWER, FLOOR, PHOTO } from './measures';
 import type { Pick } from './pick';
 import type { Pose } from './pose';
 import { hinge } from './rings';
@@ -12,6 +13,9 @@ import type { Piece, Target } from './types';
  *  Then the lamp goes on to the limit it is nearest to, seen from the middle of its way. */
 const SUDDEN = 100;
 const MIDDLE = -19;
+
+/** How far out the drawer has to be pulled for its sheets to come. */
+const PULLED = 0.3;
 
 /** A piece in the hand, from the moment the pointer went far enough to be a drag. */
 export interface Grip {
@@ -29,10 +33,12 @@ interface HandOptions {
   rig: Rig;
   pick: Pick;
   pose: Pose;
+  /** The drawer was pulled far enough. */
+  opened(): void;
 }
 
 /** The usual way to hold each shared piece. The pointer went down at `x0`, `y0`. */
-export function createHand({ camera, lamp, light, rig, pick, pose }: HandOptions) {
+export function createHand({ camera, lamp, light, rig, pick, pose, opened }: HandOptions) {
   /** Adds up an angle that may go around more than once. */
   function counter(first: number) {
     let last = first;
@@ -97,6 +103,27 @@ export function createHand({ camera, lamp, light, rig, pick, pose }: HandOptions
     };
   }
 
+  function drawer(x0: number, y0: number): Grip {
+    const frontAt = (out: number) => ({ ...camera.project(new Vector3(0, FLOOR, BASE.bottomRadius + out)) });
+    const [closed, open] = [frontAt(0), frontAt(DRAWER.travel)];
+    const [wx, wy] = [open.x - closed.x, open.y - closed.y];
+    const { drawer: spring } = rig;
+    const start = spring.x;
+    rig.hold(spring);
+    return {
+      piece: 'drawer',
+      move(x, y) {
+        spring.target = clamp01(start + ((x - x0) * wx + (y - y0) * wy) / (wx * wx + wy * wy));
+      },
+      drop() {
+        rig.release(spring);
+        const far = spring.x > PULLED;
+        spring.target = 0;
+        if (far) opened();
+      }
+    };
+  }
+
   function sun(x0: number, y0: number): Grip {
     const start = { around: lamp.around.x, height: lamp.height.x };
     const add = counter(start.around * RAD);
@@ -126,6 +153,7 @@ export function createHand({ camera, lamp, light, rig, pick, pose }: HandOptions
     if (target.kind === 'wedge') return globe(x, y);
     if (target.kind === 'ring') return rings(x, y, target.index);
     if (target.kind === 'crank') return crank(x, y);
+    if (target.kind === 'drawer') return drawer(x, y);
     return sun(x, y);
   };
 }

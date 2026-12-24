@@ -46,9 +46,15 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = LOCALES[lang];
-    const { pathname, search, hash } = window.location;
-    if (PATHS && pathname !== PATHS[lang]) window.history.replaceState(window.history.state, '', PATHS[lang] + search + hash);
     document.querySelector('meta[name="description"]')?.setAttribute('content', t.meta.description);
+    const correct = () => {
+      const { pathname, search, hash } = window.location;
+      if (PATHS && pathname !== PATHS[lang]) window.history.replaceState(window.history.state, '', PATHS[lang] + search + hash);
+    };
+    correct();
+    // Back and forward may bring the address of before another language was chosen.
+    window.addEventListener('popstate', correct);
+    return () => window.removeEventListener('popstate', correct);
   }, [lang, t]);
 
   const setLang = useCallback((next: Lang) => {

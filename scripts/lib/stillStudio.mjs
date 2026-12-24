@@ -14,6 +14,13 @@ const CHANGES = {
     // It poses everything and draws nothing until it is asked to.
     ['if (renderer && backdrop && ready) {', 'if (renderer && backdrop && ready && !(globalThis as { asleep?: boolean }).asleep) {']
   ],
+  // The dark pieces that a place keeps out of the words of the page, and what it keeps in the window.
+  '/src/studio/shots.ts': [
+    [
+      'dark: Vector3[][], kept: Vector3[]): Shot {\n',
+      'dark: Vector3[][], kept: Vector3[]): Shot {\n  Object.assign(globalThis, { cleared: { dark, kept } });\n'
+    ]
+  ],
   // The ring that a planet rests on, to have a picture without it.
   '/src/studio/model.ts': [['    leaning,\n    globe,', '    leaning, cup,\n    globe,']],
   '/src/studio/glsl/prints.ts': [
@@ -67,7 +74,7 @@ export async function openStudio({ port = 5690, cacheDir = 'node_modules/.vite-s
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
   await context.addInitScript(() => {
     sessionStorage.setItem('fm-entry', '1');
-    for (const kind of ['reduced', 'still']) sessionStorage.setItem(`fm-notice-${kind}`, '1');
+    for (const kind of ['reduced', 'still', 'stopped']) sessionStorage.setItem(`fm-notice-${kind}`, '1');
     localStorage.setItem('fm-lang', 'pt');
     Object.assign(globalThis, { asleep: true });
     performance.setResourceTimingBufferSize(9999);

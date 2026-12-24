@@ -12,7 +12,9 @@ export const pt = {
   nextScene: 'Próxima cena',
   scenes: 'Cenas',
   day: 'Fim da tarde',
-  night: 'Noite e cockpit'
+  night: 'Noite e cockpit',
+  /** By the button that plays, where there is no keyboard: the prompt asked for these two and for no touch. */
+  controls: 'Feito para teclado ou controle.'
 };
 
 export const en: typeof pt = {
@@ -27,5 +29,6 @@ export const en: typeof pt = {
   nextScene: 'Next scene',
   scenes: 'Scenes',
   day: 'Late afternoon',
-  night: 'Night and cockpit'
+  night: 'Night and cockpit',
+  controls: 'Made for a keyboard or a gamepad.'
 };

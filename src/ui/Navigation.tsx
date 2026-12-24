@@ -49,7 +49,7 @@ export function Navigation() {
       <a className="rows__back" data-covers={home ? undefined : 'top'} href={to(up)}>
         <Icon name="back" />
         <span className="hidden">{t.back} </span>
-        {t.places[up]}
+        <span className="rows__up">{t.places[up]}</span>
       </a>
       <a className="rows__name" href="#/">
         <span className="hidden">{t.back} </span>

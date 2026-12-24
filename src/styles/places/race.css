@@ -1,59 +1,120 @@
 /* An open game: #/corrida/<id>. */
+/* Its lines are as wide as their words, whatever the window: 44 px for each arrow and the name of a stretch between them. */
+.race { --text: max(31 * var(--u), min(42vw, 340px)); width: var(--text); }
 .race .place-title + p { font-weight: 600; }
 .race > p { font-size: max(1.12 * var(--u), 16px); line-height: 1.35; }
 /* The photo in the hand, between the ways to the ones beside it. */
 .race__photo { display: flex; align-items: center; margin: max(0.9 * var(--u), 8px) 0 0 -14px; font-size: max(1.12 * var(--u), 16px); }
-.race__photo button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 6px; }
-.race__photo p { min-width: 11.2em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.race__photo button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 6px; }
+.race__photo p { min-width: 11.2em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.2; text-wrap: balance; }
 .race .actions { margin-top: max(0.7 * var(--u), 8px); }
+.race > .for-keys { margin-top: 5px; }
 .race__links { display: flex; flex-wrap: wrap; gap: 0 max(1.4 * var(--u), 16px); margin-top: max(0.6 * var(--u), 6px); }
-.race .names.is-small { margin-left: -10px; --row: 44px; }
+.race .names.is-small { margin-left: -10px; --row: max(2.7 * var(--u), 44px); }
 .race .names.is-small button { padding: 0 12px 0 10px; font-size: max(1.75 * var(--u), 20px); }
 .race .names li[aria-hidden] { position: absolute; }
 
 /* The scenes, under the print: words on the table, one group after the other. */
-.scenes { position: fixed; display: grid; grid-template-columns: max-content 1fr; left: calc(var(--left) + 32 * var(--u)); right: max(1.8 * var(--u), 14px); bottom: max(1.4 * var(--u), 8px); font-size: max(1.05 * var(--u), 15px); }
+.scenes { position: fixed; left: calc(var(--left) + 0.34 * var(--u) + var(--text) + max(0.66 * var(--u), 14px)); right: max(1.8 * var(--u), 14px); bottom: max(1.4 * var(--u), 8px); font-size: max(1.05 * var(--u), 15px); }
+.scenes__all > .strip__room { display: grid; grid-template-columns: max-content minmax(0, 1fr); }
 .scenes__group { display: contents; }
-.scenes__group ul { display: flex; flex-wrap: wrap; align-items: center; }
-.scenes__group li { margin: -3px 0; }
+.scenes__line ul { display: flex; flex-wrap: wrap; align-items: center; }
+.scenes__line li { margin: -3px 0; }
 .scenes__name { padding-right: max(0.7 * var(--u), 8px); font-weight: 685; font-stretch: 80%; line-height: 38px; white-space: nowrap; }
-.scenes button { position: relative; height: 44px; padding: 0 max(0.62 * var(--u), 8px); border-radius: 6px; font-weight: 480; line-height: 1; white-space: nowrap; }
+.scenes__line button[data-item] { position: relative; height: 44px; padding: 0 calc(max(0.62 * var(--u), 8px) + var(--loose, 0px)); border-radius: 6px; font-weight: 480; line-height: 1; white-space: nowrap; }
 .scenes button[aria-pressed='true'] { font-weight: 560; }
 .scenes__tag { position: absolute; left: 0; top: 7px; height: 30px; border-radius: 6px; background: var(--cream); transition: transform 0.22s var(--glide), width 0.22s var(--glide); }
 .scenes__tag.is-gone { opacity: 0; }
 
-/* The name of a print while there are two: a tag on its corner, turned with it. */
-.print-name { position: absolute; left: 0; top: 0; pointer-events: none; transition: opacity 0.2s; }
-.print-name .tag { position: absolute; left: 1.4%; bottom: 0; translate: 0 50%; box-shadow: 1px 2px 3px #18191859; font-weight: 600; font-stretch: 84%; }
-
-/* Little room under the print: the scenes are one line that slides under the finger. It leaves by the edge of the window,
-   as the rings do: a line cut before it would look like the end. */
-@media (max-aspect-ratio: 1/1), (max-height: 699.98px) {
-  .scenes { display: flex; right: 0; bottom: max(1 * var(--u), 4px); padding-right: 14px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; pointer-events: auto; }
-  .scenes__group { display: flex; flex: none; align-items: center; }
-  .scenes__group ul { flex-wrap: nowrap; }
-  .scenes__group li { margin: 0; }
-  .scenes__group + .scenes__group .scenes__name { padding-left: 8px; }
+/* A line that slides leaves by the edge of the window, as the rings do. Where it is cut inside of the page it fades, and
+   for a mouse there is an arrow at that end. */
+.strip, .strip__room { position: relative; min-width: 0; }
+.strip__more { display: none; place-items: center; position: absolute; top: calc(50% - 22px); width: 44px; height: 44px; border-radius: 6px; }
+.strip__more.is-before { left: -12px; }
+.strip__more.is-after { right: 2px; }
+.strip > .strip__room { --start: 0px; --in: 0px; --out: 0px; --end: 0px; mask-image: linear-gradient(90deg, #0000 var(--start), #000 calc(var(--start) + var(--in)), #000 calc(100% - var(--end) - var(--out)), #0000 calc(100% - var(--end))); }
+.strip[data-more~='before'] > .strip__room { --in: 26px; }
+@media (hover: hover) and (pointer: fine) {
+  .strip[data-more~='before'] > .strip__room { --start: 28px; }
+  .strip[data-more~='after'] > .strip__room { --out: 26px; --end: 42px; }
+  .strip[data-more~='before'] > .is-before, .strip[data-more~='after'] > .is-after { display: grid; }
 }
+
+/* The name of a print while there are two: a tag that hangs from its lower edge, on the margin and not on the picture. */
+.print-name { position: absolute; left: 0; top: 0; pointer-events: none; transition: opacity 0.2s; }
+.print-name .tag { position: absolute; left: 1.4%; bottom: 0; translate: 0 calc(100% - 5px); padding: 0.36em 0.7em; box-shadow: 1px 2px 3px #18191859; font-weight: 600; font-stretch: 84%; }
+
+/* Little room under the print: each group is one line. */
+@media (max-height: 699.98px) {
+  .scenes { right: 0; bottom: max(0.8 * var(--u), 4px); }
+  .scenes__line { margin: -3px 0; }
+  .scenes__line ul { flex-wrap: nowrap; width: max-content; padding-right: 14px; }
+  .scenes__line li { margin: 0; }
+  .scenes__name { line-height: 44px; margin: -3px 0; }
+  .scenes__line > .strip__room { overflow-x: auto; }
+}
+/* Less than that, or a finger over the text: both of them on the same line. */
+@media (max-aspect-ratio: 1/1), (max-height: 559.98px) {
+  .scenes__all > .strip__room { display: flex; overflow-x: auto; }
+  .scenes__group { display: flex; flex: none; align-items: center; }
+  .scenes__group + .scenes__group { padding-left: 8px; }
+  .scenes__line, .scenes__name { margin: 0; }
+  .scenes__line > .strip__room { overflow: visible; }
+  .scenes__line ul { flex-wrap: nowrap; padding: 0; }
+  .scenes__line li { margin: 0; }
+}
+@media (max-aspect-ratio: 1/1), (max-height: 699.98px) {
+  .scenes .strip__room { overscroll-behavior-x: contain; scrollbar-width: none; pointer-events: auto; user-select: none; -webkit-user-select: none; }
+  /* The room of a line cuts what is around it. */
+  .scenes button:focus-visible { outline-offset: -5px; box-shadow: none; }
+}
+
 @media (max-height: 559.98px) and (min-aspect-ratio: 1/1) {
-  /* The print is as high as the window lets it: the text takes the width, and its lines do not pile up to the top row. */
-  .race { width: max(31 * var(--u), min(40vw, 340px)); }
-  .scenes { left: calc(var(--left) + max(32 * var(--u), min(40vw, 340px) + 14px)); }
-  .race .place-title { font-size: max(4.4 * var(--u), 30px); }
-  .race__photo { font-size: 15px; }
-  .race.is-pair .race__links > .link { display: none; }
+  /* The name of the game takes one line, and the names to compare with take two columns. */
+  .race { justify-content: safe center; top: 48px; bottom: 4px; }
+  .race .place-title { font-size: min(4.15vw, max(4.4 * var(--u), 30px)); }
+  .race .place-title + p { margin-top: 4px; }
+  .race__photo { margin-top: 2px; font-size: 15px; }
   .race__photo p { min-width: 9.8em; }
+  .race .actions { margin-top: 4px; }
+  .race .actions .button { min-height: 44px; }
+  .race__links { margin-top: 0; }
+  .race.is-pair .race__links > .link { display: none; }
+  .race.is-choosing .place-title { position: absolute; clip-path: inset(50%); }
+  .race .names.is-small { display: grid; grid-template: repeat(3, auto) / repeat(2, max-content); grid-auto-flow: column; column-gap: 6px; }
+  .race .names.is-small button { font-size: clamp(16px, 2.6vw, 20px); }
+}
+@media (max-height: 329.98px) and (min-aspect-ratio: 1/1) {
+  .race > .race__size { display: none; }
 }
 @media (max-aspect-ratio: 1/1) and (max-height: 739.98px) {
   .race.is-pair .race__links > .link { display: none; }
 }
 @media (max-aspect-ratio: 1/1) {
+  .race { width: auto; }
   .race > p { font-size: clamp(16px, 2.4vw, 20px); }
   .race .place-title { font-size: min(10vw, 5.4svh); }
   .race .place-title + p { margin-top: 5px; }
   .race__photo { margin-top: 4px; }
-  .race__links { margin-top: 2px; }
-  .scenes { position: relative; left: 0; right: 0; bottom: 0; order: -1; align-self: stretch; margin: 0 calc(-1 * var(--left)) max(0.6svh, 4px); padding: 0 var(--left); font-size: clamp(16px, 2.3vw, 20px); }
+  .race__links { margin-top: 2px; column-gap: clamp(12px, 4vw, 16px); }
+  .scenes { position: relative; left: 0; right: 0; bottom: 0; order: -1; align-self: stretch; margin: 0 calc(-1 * var(--left)) max(0.6svh, 4px); font-size: clamp(16px, 2.3vw, 20px); }
+  .scenes__all > .strip__room { padding: 0 14px 0 var(--left); }
+  /* Here the edge of the page is the one of the window, on both sides. */
+  .scenes .strip[data-more~='before'] > .strip__room { --in: 0px; }
+  /* Each print has its name: the room goes to the pictures. */
+  .race.is-pair > p { display: none; }
+  .race.is-pair .place-title { font-size: min(7vw, 4svh); }
+}
+@media (max-aspect-ratio: 1/1) and (hover: hover) and (pointer: fine) {
+  .scenes .strip[data-more~='before'] > .strip__room { --start: 40px; --in: 26px; }
+  .strip__more.is-before { left: 0; }
+}
+/* A small phone: what the page of the stands has already said gives its lines to the picture. */
+@media (max-aspect-ratio: 1/1) and (max-height: 639.98px), (max-height: 559.98px) {
+  .race > .for-keys { display: none; }
+}
+@media (max-aspect-ratio: 1/1) and (max-height: 639.98px) {
+  .race > .race__size { display: none; }
 }
 /* Where there is no room for both, the names take the place of what is about the game. */
 @media (max-aspect-ratio: 1/1), (max-height: 699.98px) {
@@ -64,9 +125,6 @@
   .race.is-choosing > .scenes { display: none; }
   .race .names.is-small { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); column-gap: 12px; margin-right: -10px; }
   .race .names.is-small button { padding: 0 10px; font-size: clamp(18px, 5vw, 36px); }
-}
-@media (max-height: 559.98px) and (min-aspect-ratio: 1/1) {
-  .race.is-choosing .place-title { position: absolute; clip-path: inset(50%); }
 }
 @media (prefers-reduced-motion: reduce) {
   .scenes__tag { transition: none; }

@@ -39,6 +39,8 @@ export function Zones() {
     };
     measure();
     const sizes = new ResizeObserver(measure);
+    // In an upright window the names keep their widths and spread over the one of the list.
+    if (list.current) sizes.observe(list.current);
     list.current?.querySelectorAll('button').forEach(button => sizes.observe(button));
     return () => sizes.disconnect();
   }, []);

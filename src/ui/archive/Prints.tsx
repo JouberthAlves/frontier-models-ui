@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { olderRuns, type Benchmark, type Run } from '../../data/archive';
 import { largeThumbSrc, thumbSrc } from '../../data/assets';
-import { promptLabel } from '../../data/prompts';
+import { versionOf } from '../../data/prompts';
 import { useI18n } from '../../i18n/i18n';
 import { clamp01 } from '../../lib/math';
 import { pickOlder, useStore } from '../../state/store';
@@ -14,9 +14,15 @@ import { stage, useLive } from '../stage';
 import { Picked } from './Picked';
 
 const GROUPS: Benchmark[] = ['racing', 'orbitarium'];
-/** Share of the height of a paper of this size that its picture takes, with the cream over it. A slip has none. */
-const pictureOf = ({ thumb, benchmark }: Run, { w, h }: { w: number; h: number }) =>
-  thumb ? `${((w * MARGIN + (w * (1 - 2 * MARGIN)) / SHAPES[benchmark]) / h) * 100}%` : '0%';
+/** ms without the wheel after which it is another push. */
+const SAME = 180;
+/** Shares of a paper that its picture takes, with the cream over it: down, for the ink under it, and across, for the ink
+ *  beside it. A slip has none. */
+function pictureOf({ thumb, benchmark }: Run, { w, h, picture = w * (1 - 2 * MARGIN), side = 0 }: { w: number; h: number; picture?: number; side?: number }) {
+  if (!thumb) return ['0%', '0px'];
+  const margin = side ? (side - picture) / 2 : (w - picture) / 2;
+  return side ? ['0%', `${(side / w) * 100}%`] : [`${((margin + picture / SHAPES[benchmark]) / h) * 100}%`, '0px'];
+}
 /** Ink on the table itself, under whatever paper is over it. */
 const move = (element: HTMLElement | null, x: number, y: number, there: number, over: Slab | null) => {
   if (!element) return;
@@ -25,13 +31,16 @@ const move = (element: HTMLElement | null, x: number, y: number, there: number, 
   element.style.transform = `translate(${x}px, ${y}px)`;
   element.style.clipPath = over ? around(over, x, y) : '';
 };
-function fit(element: HTMLElement, run: Run, size: { w: number; h: number }) {
+function fit(element: HTMLElement, run: Run, size: { w: number; h: number; picture?: number; side?: number }) {
   const now = `${size.w} ${size.h}`;
   if (element.dataset.size === now) return;
   element.dataset.size = now;
   element.style.width = `${size.w}px`;
   element.style.height = `${size.h}px`;
-  element.style.setProperty('--picture', pictureOf(run, size));
+  const [down, across] = pictureOf(run, size);
+  element.style.setProperty('--picture', down);
+  element.style.setProperty('--side', across);
+  element.classList.toggle('is-side', Boolean(size.side));
 }
 
 /** What is written on the old prints and beside them, on the table. The papers are in the studio; the ink stays on them
@@ -53,20 +62,27 @@ export function Prints() {
   const others = useRef<(HTMLElement | null)[]>([]);
   const notes = useRef<(HTMLElement | null)[]>([]);
   const root = useRef<HTMLDivElement>(null);
+  /** The part of the table in the picture, of how many, and where each group starts. */
+  const now = useRef({ part: 0, parts: 1 });
+  const firsts = useRef([0, 0]);
 
   useEffect(() => stage.follow(frame => setOut(frame.there.archive > 0)), []);
 
   useFrame((frame: Frame) => {
-    const { older: prints, olderOnTop: top, piles, pitch, part, there } = frame;
+    const { older: prints, olderOnTop: top, piles, pitch, part, parts, there } = frame;
+    now.current = { part, parts };
     const under = top < 0 ? '' : around(prints[top]);
     items.current.forEach((item, i) => {
       const button = item?.firstElementChild;
       if (!item || !(button instanceof HTMLElement)) return;
-      const { small } = prints[i];
+      const { small, near, x, w, part: on } = prints[i];
       fit(button, olderRuns[i], small);
       layOn(button, prints[i], small.w, small.h);
       item.style.clipPath = i === top ? '' : under;
-      button.style.setProperty('--inked', String(clamp01(1 - 4 * prints[i].near)));
+      button.dataset.part = String(on);
+      // Of a paper at the edge of the window only the picture says that the table goes on: half a name says nothing.
+      const past = Math.max(w / 2 - x, x + w / 2 - window.innerWidth);
+      button.style.setProperty('--inked', String(clamp01(1 - 4 * near) * clamp01(1.5 - past / 10)));
     });
     for (const run of shown) {
       const index = olderRuns.indexOf(run);
@@ -78,13 +94,14 @@ export function Prints() {
       ink.style.opacity = String(clamp01(near * 2.2 - 1));
       ink.style.clipPath = index === top ? '' : 'inset(100%)';
     }
-    piles.forEach(({ title, end }, k) => {
+    piles.forEach(({ title, end, there: own }, k) => {
       const over = top < 0 ? null : prints[top];
-      const seen = clamp01(there.archive * 3 - 2) * (pitch ? clamp01(1.5 - 2 * Math.abs(k - part)) : 1);
+      const seen = clamp01(there.archive * 3 - 2) * own;
       move(heads.current[k], title.x, title.y, seen, over);
       move(others.current[k], title.x + pitch - 16 - (others.current[k]?.offsetWidth ?? 0), title.y, seen, over);
       move(notes.current[k], title.x, end.y, seen, over);
     });
+    firsts.current = piles.map(({ first }) => first);
     root.current?.toggleAttribute('data-parts', pitch > 0);
   });
 
@@ -112,9 +129,13 @@ export function Prints() {
 
   useEffect(() => {
     if (!here) return;
-    const wheel = ({ deltaX, deltaY }: WheelEvent) => {
+    let last = 0;
+    const wheel = ({ deltaX, deltaY, timeStamp }: WheelEvent) => {
       const by = Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : deltaY;
-      if (Math.abs(by) > 8) stage.studio?.slide(by > 0 ? 1 : 0);
+      // One push of the fingers is many of these: it takes the table on by one part.
+      const same = timeStamp - last < SAME;
+      last = timeStamp;
+      if (!same && Math.abs(by) > 2) stage.studio?.slide(Math.round(now.current.part) + Math.sign(by));
     };
     window.addEventListener('wheel', wheel, { passive: true });
     return () => window.removeEventListener('wheel', wheel);
@@ -126,9 +147,10 @@ export function Prints() {
       {GROUPS.map((benchmark, k) => (
         <section key={benchmark} aria-labelledby={`pile-${benchmark}`}>
           <h2 id={`pile-${benchmark}`} ref={element => void (heads.current[k] = element)} className="pile__title">
-            {t.places[benchmark]}
+            <span className="is-lying">{t.places[benchmark]}</span>
+            <span className="is-upright">{t.archive.piles[benchmark]}</span>
           </h2>
-          <button type="button" ref={element => void (others.current[k] = element)} className="pile__other" onClick={() => stage.studio?.slide(1 - k)}>
+          <button type="button" ref={element => void (others.current[k] = element)} className="pile__other" hidden={older !== null} onClick={() => stage.studio?.slide(firsts.current[1 - k])}>
             {k ? <Icon name="back" /> : null}
             {t.places[GROUPS[1 - k]]}
             {k ? null : <Icon name="forward" />}
@@ -141,12 +163,12 @@ export function Prints() {
                     type="button"
                     className={item.thumb ? 'print' : 'print is-slip'}
                     data-older={i}
-                    aria-label={t.archive.pick(`${item.model}${item.prompt ? ` ${promptLabel(item.prompt)}` : ''}`, t.places[benchmark])}
+                    aria-label={t.archive.pick(`${item.model} ${versionOf(item, t.archive.before)}`, t.places[benchmark])}
                     inert={older !== null}
                     onClick={() => pickOlder(item.key)}
                     onFocus={event => {
                       if (!event.currentTarget.matches(':focus-visible')) return;
-                      stage.studio?.slide(k);
+                      stage.studio?.slide(Number(event.currentTarget.dataset.part));
                       stage.studio?.point({ kind: 'older', index: i });
                     }}
                     onBlur={() => stage.studio?.point(null)}
@@ -154,7 +176,7 @@ export function Prints() {
                     {!live && item.thumb && <img src={thumbSrc(item.id)} alt="" />}
                     <span className="print__ink">
                       <span>
-                        <b>{item.model}</b> {item.prompt && promptLabel(item.prompt)}
+                        <b>{item.model}</b> <i>{versionOf(item, t.archive.before)}</i>
                       </span>
                     </span>
                   </button>
@@ -163,7 +185,7 @@ export function Prints() {
             )}
           </ul>
           <p ref={element => void (notes.current[k] = element)} className="pile__note" aria-hidden="true">
-            {t.archive.next[benchmark]}
+            {t.archive.where[benchmark]}
           </p>
         </section>
       ))}

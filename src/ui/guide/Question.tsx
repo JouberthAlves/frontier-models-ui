@@ -11,6 +11,8 @@ import { namesOf } from './teller';
 const STILL = 2000;
 /** px at the foot of a button under its line. */
 const UNSEEN = 11;
+/** px to the sides that keep it apart from any other words, besides the air that they always have. */
+const APART = 14;
 /** Keys that do something, and not only look around. */
 const DOES = /^(Enter| |Arrow|Page|Home|End)/;
 
@@ -56,14 +58,16 @@ export function Question() {
       const box = line.current;
       const words = box?.querySelector('p');
       if (!box || !words || !frame.current) return;
-      const room = measureRoom('home', frame.current);
+      const open = measureRoom('home', frame.current);
+      // Beside other words on the same line it would read as a part of them.
+      const room = { ...open, ink: open.ink.map(({ x, y, w, h }) => ({ x: x - APART, y, w: w + 2 * APART, h })) };
       const [switcher, title] = ['.language', '.title'].map(selector => document.querySelector(selector)?.getBoundingClientRect());
       // Its buttons are higher than what is seen of them.
       const [top, foot] = [words.offsetTop, box.offsetHeight - UNSEEN];
       const size = { w: box.offsetWidth, h: foot - top };
       const y = (switcher ? switcher.top + switcher.height / 2 : 0) - words.offsetHeight / 2 - 1;
       // On the line of the switch that it speaks of; or at the other end of it, over the name, where a phone has room.
-      const corners: Point[] = [{ x: (switcher?.left ?? room.page.w) - size.w - 10, y }, { x: title?.left ?? 0, y }];
+      const corners: Point[] = [{ x: (switcher?.left ?? room.page.w) - size.w - APART - 8, y }, { x: title?.left ?? 0, y }];
       const spot = findOpen(size, size.h > 2 * words.offsetHeight ? corners.reverse() : corners, room);
       box.style.transform = spot ? `translate(${spot.x}px, ${spot.y - top}px)` : '';
       box.classList.toggle('is-lost', !spot);

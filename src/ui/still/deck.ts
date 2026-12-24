@@ -1,6 +1,5 @@
 import { loadImage } from '../../lib/images';
-import { RAD } from '../../lib/math';
-import type { Spot } from '../../studio/places/spots';
+import { LIES, type Spot } from '../../studio/places/spots';
 import { layOn } from '../lay';
 import { heldAt, tallOf } from './report';
 
@@ -13,14 +12,6 @@ export interface Picture {
 
 /** Prints in the pile that can be seen: the one on top and an edge of the others. */
 const SHOWN = 3;
-/** How each one lies, as in studio/deck.ts: radians to the left, and out of the middle by a share of its width. */
-const LIES = [
-  [-0.55 * RAD, 0, 0],
-  [1.15 * RAD, 0.004, -0.004],
-  [-1.7 * RAD, -0.005, 0.002],
-  [0.6 * RAD, 0.003, 0.004],
-  [1.9 * RAD, -0.002, -0.005]
-];
 /** px of the screen past which a print needs its large file. */
 const SMALL = 700;
 

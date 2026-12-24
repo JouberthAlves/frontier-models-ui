@@ -1,6 +1,6 @@
 // What scripts/still.mjs runs inside the page: each function goes to the browser as text, so it only knows its own
 // argument and `inside`, which scripts/lib/stillStudio.mjs leaves on the window.
-/* global inside */
+/* global inside, cleared */
 
 /** Where the engine puts the subject of a place, for every shape of the free window: from its left and from its top, in
  *  shares of it, and px per unit over its height, before it makes room for any word. The page does the same sum with a photo. */
@@ -64,7 +64,7 @@ export async function measure({ rows, stand }) {
   draw(0);
   /** The files of the engine as the page has them: the same ones, not a second copy. */
   const file = path => import(`/src/studio/${path}.ts`);
-  const [{ ringEdges, ringPoint, writePhoto, photoFrame }, { BASE, DRAWER, FLOOR, RING, RINGS }] = await Promise.all([file('rings'), file('measures')]);
+  const [{ ringEdges, ringPoint, writePhoto, photoFrame }, { BASE, DRAWER, FLOOR, RING }] = await Promise.all([file('rings'), file('measures')]);
   const { camera, light, pose, view, layout } = kit;
   const to = point => {
     const { x, y } = camera.project(point);
@@ -73,7 +73,9 @@ export async function measure({ rows, stand }) {
   const seen = way => [way.dot(camera.right), way.dot(camera.up), way.dot(camera.back)];
   const ball = light.uBall.value;
   const point = ball.clone();
-  const { x, y, scale } = kit.shot(view.place, layout);
+  Object.assign(globalThis, { cleared: null });
+  // Another page of the same size: the shot is worked out again, and not read from what it was.
+  const { x, y, scale } = kit.shot(view.place, { ...layout });
   const axis = light.uRingAxis.value;
   const out = {
     at: [x, y, scale],
@@ -87,9 +89,8 @@ export async function measure({ rows, stand }) {
   };
   const around = (r, high) => Array.from({ length: 24 }, (_, k) => to(point.set(r * Math.sin((k / 24) * Math.PI * 2), high, r * Math.cos((k / 24) * Math.PI * 2))));
   out.base = [...around(BASE.bottomRadius, FLOOR), ...around(BASE.topRadius, BASE.top)];
-  // What the words of the page have to stay clear of.
-  const [, outer] = ringEdges(pose, RINGS - 1);
-  out.outline = Array.from({ length: 45 }, (_, k) => to(ringPoint(pose, outer, (k / 45) * Math.PI * 2, pose.rings[RINGS - 1].height, point)));
+  // What the words of the page have to stay clear of, where the engine moves its camera for them.
+  if (cleared) Object.assign(out, { dark: cleared.dark.map(line => line.map(to)), kept: cleared.kept.map(to) });
   if (stand) out.base.push(...[-0.6, 0.6].flatMap(side => [FLOOR + 0.05, FLOOR + 0.2].map(high => to(point.set(side, high, BASE.bottomRadius + pose.drawer * DRAWER.travel)))));
   if (!rows) return out;
   const degree = Math.PI / 180;

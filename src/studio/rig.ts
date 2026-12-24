@@ -37,6 +37,7 @@ export function createRig(springs: Springs, reduced: () => boolean) {
     globe,
     lap,
     crank,
+    drawer,
     grip,
     /** Moves a spring and its target together: a drift, not a push. */
     carry(s: Spring, by: number) {
@@ -87,6 +88,7 @@ export function createRig(springs: Springs, reduced: () => boolean) {
       const overDrawer = target?.kind === 'drawer';
       grip.crank.target = target?.kind === 'crank' ? 1 : 0;
       grip.drawer.target = overDrawer ? 1 : 0;
+      if (overDrawer) drawer.speed = 7;
       drawer.target = overDrawer ? ANSWER.drawer : 0;
     },
     /** Turns the model by itself, where the place lets it (`idle`). Says whether it does. */

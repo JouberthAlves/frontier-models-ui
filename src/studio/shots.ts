@@ -22,8 +22,13 @@ export interface Shot {
   scale: number;
 }
 
-/** The free window of the page. A page that did not measure yet gives none: then all of it. */
-export const windowOf = ({ width, height, free }: Layout): Rect => (free.w > 80 && free.h > 80 ? free : { x: 0, y: 0, w: width, h: height });
+/** px that the free window always has to each side. Never the whole page instead: the model would stand under the text. */
+const LEAST = 80;
+/** The free window of the page. */
+export function windowOf({ width, height, free }: Pick<Layout, 'width' | 'height' | 'free'>): Rect {
+  const [w, h] = [Math.max(LEAST, free.w), Math.max(LEAST, free.h)];
+  return { x: Math.max(0, Math.min(free.x, width - w)), y: Math.max(0, Math.min(free.y, height - h)), w, h };
+}
 
 /** What has to fit in the free window, in units of the studio around the target, as seen by the camera. */
 export interface Subject {
@@ -133,6 +138,24 @@ function seenIn({ az, el, target, x, y, scale }: Shot, { width, height }: { widt
     return [width / 2 + (focal * way.dot(right) + across) / depth, height / 2 - (focal * way.dot(up) + above) / depth];
   });
 }
+/** The points on the outline of a cloud of them, in the order they go around it as a shot shows them. */
+export function hullOf(shot: Shot, page: { width: number; height: number }, points: Vector3[]): Vector3[] {
+  const line = seenIn(shot, page, points);
+  const seen = points.map((point, i) => ({ point, x: line[2 * i], y: line[2 * i + 1] })).sort((a, b) => a.x - b.x || a.y - b.y);
+  const half = (from: typeof seen) => {
+    const out: typeof seen = [];
+    for (const p of from) {
+      for (; out.length > 1; out.pop()) {
+        const [a, b] = out.slice(-2);
+        if ((b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x) > 0) break;
+      }
+      out.push(p);
+    }
+    return out.slice(0, -1);
+  };
+  return [...half(seen), ...half(seen.reverse())].map(({ point }) => point);
+}
+
 /** Every other number, from the first or from the second. */
 const every = (line: Outline, from: 0 | 1) => line.filter((_, i) => i % 2 === from);
 

@@ -12,15 +12,17 @@
 .is-moving > .sheet { will-change: transform; }
 /* At rest only the name of the one behind can be read: the ends of its lines, in the margin that shows, look like dirt. */
 .sheet-layer:not(.is-moving) > .sheet[data-front='false'] .sheet__body { opacity: 0; transition: opacity 0.2s; }
-.sheet[data-front='true'] { overflow-y: auto; pointer-events: auto; user-select: text; -webkit-user-select: text; }
-/* Where the text is longer than the paper it fades out at the edge: in the margin, if there is no more of it. */
-.sheet { -webkit-mask-image: linear-gradient(#000 calc(100% - 30px), transparent calc(100% - 4px)); mask-image: linear-gradient(#000 calc(100% - 30px), transparent calc(100% - 4px)); }
+.sheet[data-front='true'] { pointer-events: auto; user-select: text; -webkit-user-select: text; }
 
 /* As far from the edge as fits in what shows of it. */
 .sheet__name { flex: none; height: var(--peek); padding-left: 7.4cqw; font-size: max(1.75 * var(--u), 18px); font-weight: 735; font-stretch: 74.5%; line-height: calc(var(--peek) * 1.08); letter-spacing: -0.006em; white-space: nowrap; }
 .sheet__name button { height: 100%; margin: 0 -12px; padding: 0 12px; border-radius: 6px; font-stretch: inherit; letter-spacing: inherit; line-height: inherit; }
 
-.sheet__body { flex: 1 0 auto; display: grid; align-content: space-between; gap: 1.5cqh; padding: 1.4cqw 7.4cqw 3.4cqh; font-size: clamp(16px, min(2.6cqw, 2.2cqh), 21px); line-height: 1.34; }
+/* Where the text is longer than the paper it goes by under the name, and fades out at both ends: at the foot in the margin,
+   if there is no more of it. */
+.sheet__body { --gone: 0px; --mask: linear-gradient(transparent, #000 var(--gone), #000 calc(100% - 30px), transparent calc(100% - 4px)); flex: 1 1 0; min-height: 0; -webkit-mask-image: var(--mask); mask-image: var(--mask); display: grid; align-content: space-between; gap: 1.5cqh; padding: 1.4cqw 7.4cqw 3.4cqh; font-size: clamp(16px, min(2.6cqw, 2.2cqh), 21px); line-height: 1.34; }
+.sheet[data-front='true'] .sheet__body { overflow-y: auto; }
+.sheet__body.is-scrolled { --gone: 26px; }
 .sheet__excerpt { font-size: calc(min(6.9cqw, 5.7cqh) * var(--fit)); font-weight: 640; font-stretch: 77%; line-height: 1.07; letter-spacing: -0.012em; text-wrap: pretty; }
 .sheet a { color: inherit; }
 .sheet__excerpt a { border-radius: 4px; text-decoration-thickness: 0.075em; text-underline-offset: 0.13em; text-decoration-skip-ink: none; }
@@ -47,14 +49,22 @@
 @media (min-aspect-ratio: 1/1) and (max-height: 719.98px), (min-aspect-ratio: 7/5) and (max-height: 839.98px) {
   :root { --sheet-w: min(64 * var(--u), 57vw); }
   .sheet__name { padding-left: 5cqw; }
-  .sheet__body { grid-template: auto auto / minmax(0, 1.7fr) minmax(0, 1fr); gap: 2.4cqh 5cqw; padding: 1.4cqw 5cqw 4cqh; font-size: clamp(16px, 1.95cqw, 18px); }
-  .sheet__excerpt { font-size: max(min(4.5cqw, 6.4cqh) * var(--fit), 19px); }
+  .sheet__body { grid-template: auto auto / minmax(0, 1fr) max(34%, 14.3em); gap: 2.4cqh 5cqw; padding: 1.4cqw 5cqw 4cqh; font-size: clamp(16px, 1.95cqw, 18px); }
+  .sheet__excerpt { font-size: max(min(4.5cqw, 6.1cqh) * var(--fit), 19px); }
   .sheet__others { grid-column: 1 / -1; }
   .sheet dl > div { grid-template-columns: 2.5em 1fr; }
-  .sheet dd span { display: inline; }
+}
+/* In a squarish window it is not wide enough for two columns, and goes on below. */
+@media (min-aspect-ratio: 1/1) and (min-height: 480px) {
+  @container sheet (max-width: 560px) {
+    .sheet__body { grid-template: none; }
+  }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 479.98px) {
   :root { --sheet-w: 63vw; }
+  .sheet__body { grid-template-columns: minmax(0, 1fr) max(34%, 11.8em); }
+  /* The longest name needs all the width there is: its version stands over it. */
+  .sheet dl > div { display: block; }
 }
 /* Upright: the model stands small behind, and the sheet takes the rest. */
 @media (max-aspect-ratio: 1/1) {

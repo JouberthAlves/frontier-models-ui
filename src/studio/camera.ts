@@ -4,6 +4,8 @@ import { focalOf, FOV, mixShots, type Shot } from './shots';
 
 /** Seconds of a journey between two places. */
 export const TRIP = 1.1;
+/** How far the lens sees, in units of the studio. */
+const FAR = 90;
 /** A journey cut halfway keeps some of its speed for about this long, in seconds: the camera never brakes at once. */
 const RUN_ON = 0.16;
 
@@ -12,7 +14,7 @@ const copyShot = (shot: Shot): Shot => ({ ...shot, target: shot.target.clone() }
 /** The camera and its trips. Everything is said as where a point of the studio falls on the page, so a trip never
  *  loses its subject whatever the window. */
 export function createCamera() {
-  const lens = new PerspectiveCamera(FOV, 1, 0.5, 90);
+  const lens = new PerspectiveCamera(FOV, 1, 0.5, FAR);
   const [back, right, up, at] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
   const basis = new Matrix4();
   let size = { width: 1, height: 1 };
@@ -38,6 +40,8 @@ export function createCamera() {
     const above = (height / 2 - shot.y) / focal();
     at.copy(back).addScaledVector(right, -across).addScaledVector(up, -above).multiplyScalar(distance).add(shot.target);
     lens.aspect = width / height;
+    // From far back in a small window the backdrop has to stay in sight.
+    lens.far = Math.max(FAR, distance * 4);
     lens.position.copy(at);
     lens.quaternion.setFromRotationMatrix(basis.makeBasis(right, up, back));
     lens.updateProjectionMatrix();

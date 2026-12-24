@@ -123,13 +123,16 @@ void main() {
     // The edge that lies over it takes a little of the sun too.
     light = mix(light, front.x * mix(.62, 1., front.y), held);
   }
-  // A picture, or a page to read, is exposed as with the lamp and the window where they stand at the start, and a shadow
-  // on it is no darker than one on the table. Around a photo in the hand the margin still answers to the lamp.
+  // A picture, or a page to read, is exposed as with the lamp and the window where they stand at the start, wherever on
+  // the table it is, and a shadow on it is no darker than one on the table. Around a photo in the hand the margin still
+  // answers to the lamp.
   float read = 1. - uAppear * (1. - inside), level = max(uNear, .75);
   vec3 way = LAMP_START - vAt;
-  float good = mix(pow(dot(LAMP_START, LAMP_START) / dot(way, way), .32), 1., uNear) * max(dot(n, normalize(mix(way, LAMP_START, level))), 0.);
+  float good = mix(max(pow(dot(LAMP_START, LAMP_START) / dot(way, way), .32), .92), 1., uNear) * max(dot(n, normalize(mix(way, LAMP_START, level))), 0.);
   float sunlit = mix(ray.power * max(dot(n, normalize(mix(uLamp - vAt, uLamp, level))), 0.), good, mix(.7, 1., read));
-  sunlit *= mix(mix(.3, mix(.25, .42, read), uNear), 1., light);
+  // The shadow that runs over a photo on the table goes on from the table over its margin. On the picture only a trace
+  // of it is left: the work of the models is seen under any light.
+  sunlit *= mix(mix(mix(.3, .8, printed), mix(.25, .42, read), uNear), 1., light);
   vec3 room = uFill * (.5 + .5 * n.y) + uWindowLight * (.0105 * max(dot(n, mix(uWindow[2], WINDOW_START, read)), 0.));
   // On the table its shadows are filled by all that lies lit around it: ink on it still reads there.
   colour *= uSun * uDay * sunlit * uBright + (room * 1.5 + bounce(vAt, n)) * papers.y * pow(uBright, 3.2);

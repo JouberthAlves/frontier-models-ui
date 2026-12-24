@@ -1,8 +1,8 @@
 import { Group, Matrix3, Matrix4, Mesh, Quaternion, Vector2, Vector3, type Texture } from 'three';
 import { orbitArena } from '../../data/archive';
-import { inkOf as inkFor, poseOf } from '../../data/poses';
+import { HOLD, inkOf as inkFor, poseOf } from '../../data/poses';
 import type { Body } from '../../state/store';
-import { mix, RAD, smooth } from '../../lib/math';
+import { mix, smooth } from '../../lib/math';
 import { PLACE } from '../glsl/light';
 import { PLANET } from '../glsl/planet';
 import { COATS } from '../materials';
@@ -13,9 +13,7 @@ import type { LargeMap } from './largeMaps';
 import type { Kit } from './place';
 
 /** How the camera of an open planet looks at it: the poses were measured from there. */
-export const VIEW = { az: -0.2, el: 0.14 };
-/** Furthest the rings may lean from lying flat: past it they would cut the grip of the crank, wherever it stands. */
-const LEAN = 48 * RAD;
+export const VIEW = { az: -0.2, el: HOLD.el };
 /** Enough for a rib to disappear under the paper. */
 const SUNK = 0.016;
 const UP = new Vector3(0, 1, 0);
@@ -45,7 +43,7 @@ export function standing(print: Print, turn: number, tilt: number, out: Quaterni
   if (print.body !== 'saturn') return out;
   const lean = north.copy(UP).applyQuaternion(out).angleTo(UP);
   // The rings slide along the limit instead of going through the base.
-  if (lean > LEAN) out.premultiply(toTop.setFromAxisAngle(axis.crossVectors(north, UP).normalize(), lean - LEAN));
+  if (lean > HOLD.lean) out.premultiply(toTop.setFromAxisAngle(axis.crossVectors(north, UP).normalize(), lean - HOLD.lean));
   return out;
 }
 

@@ -3,7 +3,7 @@
 // commit) and writes everything the site shows about the runs:
 //   src/data/archive.json                     runs, prompts, links
 //   src/data/tracks.json                      the real circuits, in one format (scripts/lib/track.mjs)
-//   public/scenes/<runId>/s<N>-{640,1600}.webp  fixed scenes S1–S15
+//   public/scenes/<runId>/s<N>-{640,1920}.webp  fixed scenes S1–S15
 //   public/laps/<runId>-{2400,1200,720}.webp  40 chase-camera photos of the lap (5 × 8), lined up by zone
 //   public/laps/<runId>/<0–39>.webp          the same 40 photos, large, for the open game
 //     Runs with a file in scripts/shots/ keep theirs: prints taken from the game itself, far larger than
@@ -206,9 +206,9 @@ async function buildScenes(runs) {
       .webp({ quality: 72 })
       .toFile(join(dir, `s${n}-640.webp`));
     const info = await sharp(input)
-      .resize({ width: 1600, withoutEnlargement: true })
-      .webp({ quality: 80 })
-      .toFile(join(dir, `s${n}-1600.webp`));
+      .resize({ width: 1920, withoutEnlargement: true })
+      .webp({ quality: 78, effort: 6 })
+      .toFile(join(dir, `s${n}-1920.webp`));
     run.scenes.push({ n, w: info.width, h: info.height });
     process.stdout.write('.');
   }

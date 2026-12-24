@@ -3,21 +3,21 @@ import { clamp, clamp01, mix, RAD } from '../lib/math';
 import { fanOf } from './fan';
 import { RODS } from './glsl/light';
 import { axisOf, CUP, FLOOR, LEAN, RING, RINGS } from './measures';
+import { LIMITS } from './places/spots';
 import type { Springs } from './springs';
 
 /** Where the lamp stands at the start, measured on the shadows of the mockup: degrees around the table (0 in
  *  front, negative to the left) and over it, and its distance in radii of the globe. */
 export const LAMP = { around: -40, height: 45, distance: 6.4, size: 0.08 };
-/** Past these most of the globe that the visitor sees would be in the dark, or the backdrop behind the text. */
-const LIMITS = { around: [-88, 50], height: [30, 70] } as const;
 /** How far to the left the shadow of the globe may go, in units of the model: past it lies the menu. From the right
  *  the lamp has to stay higher for that. */
 const LEFTMOST = 1.9;
 /** Degrees from the front of the model to the camera of the start. */
 const EYE = -17;
-/** How far to the side of the lamp the window that the varnish reflects is, and how high. Never right behind the
- *  model: every flat piece would shine white. */
-const WINDOW = { aside: -84, height: 25, farthest: -140 };
+/** How far to the side of the lamp the window that the varnish reflects is, and how high. Never right behind the model, where
+ *  every flat piece would shine white, nor in front of it: it would lie over the photos and the face of the globe. So it
+ *  follows the lamp to the right less and less, and goes no further than `nearest`. */
+const WINDOW = { aside: -84, height: 25, farthest: -140, nearest: -104 };
 
 // Light, not paint: linear values.
 const SUN = new Color().setRGB(1.07, 1, 0.92);
@@ -41,6 +41,14 @@ export const START = {
   lamp: direction(LAMP.around, LAMP.height, new Vector3()).multiplyScalar(LAMP.distance),
   window: direction(LAMP.around + WINDOW.aside, WINDOW.height, new Vector3())
 };
+
+function windowAt(around: number): number {
+  const past = around - LAMP.around;
+  if (past <= 0) return Math.max(around + WINDOW.aside, WINDOW.farthest);
+  const start = LAMP.around + WINDOW.aside;
+  const room = WINDOW.nearest - start;
+  return start + room * (1 - Math.exp(-past / room));
+}
 
 /** Where the visitor looks at the globe from, in every place. */
 const VIEWER = direction(-14, 11, new Vector3());
@@ -103,7 +111,7 @@ export function lightUniforms(grain: Texture) {
     uPlateCount: u(0),
     uPlateSoft: u(1),
     uCup: u(new Vector3(CUP.y, CUP.radius + CUP.rim, 0)),
-    uVeilAt: u(new Vector4()),
+    uVeilAt: u(new Vector4(0, 0, 0, 0)),
     uVeilAxis: u(new Vector3(0, 1, 0)),
     uVeilCut: u(new Vector4(0, 0, 0, 1)),
     uVeilSize: u(new Vector4(1.2, 2.2, 1.2, 2.2)),
@@ -173,7 +181,7 @@ export function createLamp(springs: Springs) {
       const seen = aimed.dot(VIEWER) / LAMP.distance;
       side.copy(VIEWER).multiplyScalar(2 * seen).addScaledVector(aimed, -1 / LAMP.distance);
       u.uCard.value.set(side.x, side.y, side.z, BACK.most * day * clamp01((START.lamp.dot(VIEWER) / LAMP.distance - seen) * BACK.soon));
-      direction(Math.max(around.x + WINDOW.aside, WINDOW.farthest), WINDOW.height + (height.x - LAMP.height) * 0.4, pane);
+      direction(windowAt(around.x), WINDOW.height + (height.x - LAMP.height) * 0.4, pane);
       side.set(pane.z, 0, -pane.x).normalize();
       up.crossVectors(pane, side);
       u.uWindow.value.set(side.x, up.x, pane.x, side.y, up.y, pane.y, side.z, up.z, pane.z);

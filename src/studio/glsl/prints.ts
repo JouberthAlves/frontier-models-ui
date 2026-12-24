@@ -12,6 +12,8 @@ const THICK = 0.011;
  *  the light of the room, 85% of its lightness. */
 const FRONT = 0.58;
 const LEAST = 0.68;
+/** The same for the photos of rings that went down to the table. */
+const SHADED = 0.3;
 
 /** Where one photo is, the same as `writePhoto` in studio/rings.ts, in the frame of its ring. */
 const CARD = /* glsl */ `
@@ -32,7 +34,7 @@ Card card(float index) {
   float one = chance(index, .618, .354), two = chance(index, .755, .57);
   float r = uRadius + ${f(PRINT.height / 2)} + uRing[uIndex].y;
   float room = fanEdge(fan, slot + .5) - fanEdge(fan, slot - .5);
-  it.size = vec2(max(r * room - mix(${f(PRINT.seam)}, ${f(GAP)}, it.up), 0.), mix(${f(PRINT.height)}, uRing[uIndex].w, it.up)) * (1. + ${f(FIRST.larger)} * first);
+  it.size = vec2(max(r * room - mix(${f(PRINT.seam)} * r / uRadius, ${f(GAP)}, it.up), 0.), mix(${f(PRINT.height)}, uRing[uIndex].w, it.up)) * (1. + ${f(FIRST.larger)} * first);
   float turn = it.angle * (1. - ${f(TURNS)} * it.up) + ${f(HAND.turn)} * one * free;
   float rise = it.up * ${f(Math.PI / 2 - LEANS_BACK)} - ${f(HAND.lean)} * two * free;
   float c = cos(rise), s = sin(rise), x = sin(turn), z = cos(turn);
@@ -145,6 +147,7 @@ const float CLOSE = .66;   // share of the height of a photo that a print shows
 #ifdef FULL
 const vec3 LAMP_START = vec3(${START.lamp.toArray().map(f).join()});
 uniform float uWhole;      // 1: a print shows the whole scene
+uniform float uBand;       // 1: the rings are around the middle of the globe. 0: they went away
 uniform vec3 uCream;
 flat varying vec3 vCard;
 flat varying vec4 vSideAt, vSideRight, vSideUp;
@@ -168,7 +171,8 @@ float besideLight(vec3 p, Ray ray) {
 vec3 photo(vec2 p) {
 #ifdef FULL
   vec2 room = vCard.xy - 2. * ${f(CREAM)} * vCard.y * vCard.z;
-  float shape = max(room.x / room.y, .01), close = mix(CLOSE, 1., uWhole);
+  // Lying it is cropped as the plain set does it, by the middle of its ring.
+  float shape = max(mix(uShape, room.x / room.y, vCard.z), .01), close = mix(CLOSE, 1., uWhole);
   vec2 stretch = vCard.xy / room;
   p = .5 + (p - .5) * stretch;
 #else
@@ -236,6 +240,8 @@ void main() {
 #ifdef FULL
   float light = lampLight(vAt, ray);
   if (light > .002) light *= besideLight(vAt, ray);
+  // Down on the table the rings are photos to look at too: the shadow of the globe leaves them a part of the sun.
+  light = mix(${f(SHADED)} * (1. - uBand) * (1. - vCard.z), 1., light);
 #else
   float light = ballLight(vAt, ray) * rodLight(vAt, ray, uRodA[0], uRodB[0]);
 #endif
@@ -262,7 +268,12 @@ void main() {
   vec4 wave = texture(uGrain, vec2(vIndex * .37 + vPhoto.x * .16, vPhoto.y * .07 + vIndex * .11));
   vec3 skin = normalize(n + vec3(wave.x - .5, 0., wave.y - .5) * .06);
   vec3 seen = reflect(-view, skin);
-  vec3 mirror = studio(vAt, seen, .16) * .25 + pane(seen, .16);
+  vec3 window = pane(seen, .16);
+#ifdef FULL
+  // On a print that stands the window may shine, not lay a mist over the picture.
+  window *= 1. - .84 * vCard.z;
+#endif
+  vec3 mirror = studio(vAt, seen, .16) * .25 + window;
   float t = -dot(vAt, seen);
   if (t > 0.) {
     float past = sqrt(max(dot(vAt, vAt) - t * t, 0.)) - 1.;
@@ -273,7 +284,12 @@ void main() {
   gloss *= 1. - .72 * vCard.z;
 #endif
   colour = colour * (1. - gloss) + mirror * gloss;
-  colour += uSun * uDay * ray.power * light * glint(skin, view, ray.dir, .4) * .12;
+  float shine = .12;
+#ifdef FULL
+  // The wide shine of the lamp too: where the stands turn to it, it would wash the first photos out.
+  shine *= 1. - .7 * vCard.z;
+#endif
+  colour += uSun * uDay * ray.power * light * glint(skin, view, ray.dir, .4) * shine;
   colour *= 1. + uGrip * .16;
   gl_FragColor = vec4(develop(mix(uTableRoom, colour, uModel)), 1.);
 }

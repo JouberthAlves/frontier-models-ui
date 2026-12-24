@@ -1,14 +1,16 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n/i18n';
-import { useReducedMotion } from '../lib/motion';
-import { useVersion } from '../state/version';
+import { useLowWindow, useReducedMotion } from '../lib/motion';
+import { hasStopped, useVersion } from '../state/version';
 import '../styles/notice.css';
 import { Icon } from './controls/Icon';
 
-type Kind = 'still' | 'reduced';
+type Kind = 'still' | 'stopped' | 'reduced';
 const closedKey = (kind: Kind) => `fm-notice-${kind}`;
 /** ms the spoken copy stays: read once, and then only the visible one is there to be found. */
 const SPOKEN = 6000;
+/** ms the line itself stays in a low window. */
+const BRIEF = 9000;
 
 function wasClosed(kind: Kind): boolean {
   try {
@@ -18,13 +20,15 @@ function wasClosed(kind: Kind): boolean {
   }
 }
 
-/** One line at the foot that says which version this is, until it is closed or the visit ends. The page and the
- *  engine take the window as that much shorter, so it never covers anything. */
+/** One line at the foot that says which version this is, until it is closed or the visit ends. The page and the engine
+ *  take the window as that much shorter, so it never covers anything. A low window has no height to give: there it lies
+ *  over the corner of the model, and goes by itself, or as soon as the visitor touches anything else. */
 export function Notice({ arrived }: { arrived: boolean }) {
   const { t } = useI18n();
   const version = useVersion();
   const reduced = useReducedMotion();
-  const kind: Kind | null = version === 'still' ? 'still' : reduced ? 'reduced' : null;
+  const low = useLowWindow();
+  const kind: Kind | null = version === 'still' ? (hasStopped() ? 'stopped' : 'still') : reduced ? 'reduced' : null;
   const [closed, setClosed] = useState<Kind | null>(null);
   const [spoken, setSpoken] = useState(false);
   const line = useRef<HTMLDivElement>(null);
@@ -32,7 +36,7 @@ export function Notice({ arrived }: { arrived: boolean }) {
 
   useLayoutEffect(() => {
     const root = document.documentElement;
-    if (!open || !line.current) return;
+    if (!open || low || !line.current) return;
     const row = line.current;
     // A turn of the window or another language may break the line in two.
     const measure = () => {
@@ -51,7 +55,7 @@ export function Notice({ arrived }: { arrived: boolean }) {
       root.style.removeProperty('--notice');
       window.dispatchEvent(new Event('resize'));
     };
-  }, [open]);
+  }, [open, low]);
 
   // A live region only speaks when its text changes: it is there, empty, before the page arrives.
   useEffect(() => {
@@ -65,17 +69,33 @@ export function Notice({ arrived }: { arrived: boolean }) {
     };
   }, [arrived, open, kind]);
 
-  const close = () => {
+  const close = useCallback(() => {
     if (!kind) return;
     // The button is about to go: the focus moves on to the title of the place.
-    document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
+    if (line.current?.contains(document.activeElement)) document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
     setClosed(kind);
     try {
       window.sessionStorage.setItem(closedKey(kind), '1');
     } catch {
       /* storage blocked: closed until the next load */
     }
-  };
+  }, [kind]);
+
+  useEffect(() => {
+    if (!arrived || !open || !low) return;
+    const isOn = () => line.current?.matches(':hover, :focus-within') ?? false;
+    let timer = 0;
+    const wait = (ms: number) => {
+      timer = window.setTimeout(() => (isOn() ? wait(1000) : close()), ms);
+    };
+    wait(BRIEF);
+    const elsewhere = ({ target }: Event) => !(target instanceof Node && line.current?.contains(target)) && close();
+    window.addEventListener('pointerdown', elsewhere, { capture: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pointerdown', elsewhere, { capture: true });
+    };
+  }, [arrived, open, low, close]);
 
   return (
     <>
@@ -83,7 +103,7 @@ export function Notice({ arrived }: { arrived: boolean }) {
         {spoken && kind ? t.notice[kind] : ''}
       </p>
       {open && (
-        <div ref={line} className="notice" data-covers="bottom">
+        <div ref={line} className="notice" data-covers={low ? undefined : 'bottom'}>
           <p>{t.notice[kind]}</p>
           <button type="button" aria-label={t.notice.close} onClick={close}>
             <Icon name="close" />

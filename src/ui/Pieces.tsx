@@ -15,7 +15,10 @@ export function Pieces() {
   useEffect(
     () =>
       stage.follow(frame => {
-        if (crank.current) crank.current.style.transform = `translate(${frame.crank.x}px, ${frame.crank.y}px)`;
+        if (!crank.current) return;
+        const { style } = crank.current;
+        style.transform = `translate(${frame.crank.x}px, ${frame.crank.y}px)`;
+        style.visibility = '';
       }),
     // The tag comes and goes: the new one needs its place right away.
     [home, live]
@@ -32,6 +35,8 @@ export function Pieces() {
           ref={crank}
           type="button"
           className="crank"
+          // Until the studio says where the crank is.
+          style={{ visibility: 'hidden' }}
           aria-label={t.home.crankLabel}
           onClick={() => stage.studio?.turnCrank(1)}
           onFocus={event => event.currentTarget.matches(':focus-visible') && stage.studio?.point({ kind: 'crank' })}

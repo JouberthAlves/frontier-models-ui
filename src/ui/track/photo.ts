@@ -16,9 +16,10 @@ const SUBJECTS: Record<string, Subject> = { 'gpt-6.2-sol-v3.5': { x: 0.5, y: 0.5
 /** Scene shown while a game has no cover: S3 is the beach; S4, the cliff, where the beach shows almost no sea. */
 const SPARE: Record<string, number> = { 'fable-5.2-v4': 4, 'gemini-4-neon-v3.5': 4 };
 
-export async function photoOf(game: number): Promise<HTMLImageElement | null> {
+/** `px`: of the screen, across the whole drawing. */
+export async function photoOf(game: number, px: number): Promise<HTMLImageElement | null> {
   const { id } = racingArena[game];
-  return (await loadImage(coverSrc(id))) ?? loadImage(sceneSrc(id, SPARE[id] ?? 3, 1600));
+  return (await loadImage(coverSrc(id, px))) ?? loadImage(sceneSrc(id, SPARE[id] ?? 3, 1920));
 }
 
 /** Where a photo goes in the drawing: it covers the shape, with its subject as near the heart of it as that allows.

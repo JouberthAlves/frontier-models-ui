@@ -65,7 +65,8 @@ vec2 platesLight(vec3 p, Ray ray) {
 // The cup, a flat black disc for the light.
 float cupLight(vec3 p, Ray ray) {
   float t = (uCup.x - p.y) / ray.dir.y;
-  if (uCup.z < .01 || t < .002) return 1.;
+  // Over the lamp, high on the backdrop, the way to it goes down: nothing of the cup is there.
+  if (uCup.z < .01 || ray.dir.y < .01 || t < .002) return 1.;
   vec2 hit = p.xz + ray.dir.xz * t;
   float r = length(hit), across = dot(hit, ray.dir.xz) / max(r * ray.dir.y, 1e-4);
   return 1. - uCup.z * open((uCup.y - r) / (t * ray.spread * sqrt(1. + across * across) + .003));

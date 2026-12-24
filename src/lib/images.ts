@@ -3,8 +3,8 @@ const STALL = 15000;
 /** ms before asking again, doubled each time, and the longest wait. */
 const AGAIN = 1200;
 const LONGEST = 30000;
-/** Tries for a picture that is wanted now and maybe not later. */
-export const FEW = 5;
+/** Tries for a picture that is wanted now and maybe not later: with their waits they last a minute and a half. */
+export const FEW = 8;
 
 const pause = (ms: number) =>
   new Promise<void>(resolve => {
@@ -104,4 +104,22 @@ export function loadImage(src: string): Promise<HTMLImageElement | null> {
   });
   pictures.set(src, picture);
   return picture;
+}
+
+/** Pictures of the page that did not come, until they do. */
+const lost = new WeakSet<HTMLImageElement>();
+/** Nothing shows in the place of a picture that did not come, and it is asked for again for as long as it is on the page. */
+export function recover(image: HTMLImageElement): void {
+  if (lost.has(image)) return;
+  lost.add(image);
+  image.style.visibility = 'hidden';
+  void insist(async () => {
+    if (!image.isConnected) return;
+    // The one that is wanted by now: it may not be the one that failed.
+    image.setAttribute('src', image.src);
+    await image.decode();
+  }).then(() => {
+    lost.delete(image);
+    image.style.visibility = '';
+  });
 }

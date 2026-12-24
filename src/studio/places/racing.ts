@@ -8,6 +8,7 @@ import { boxAround } from '../report';
 import { CREAM, GAP, hinge, photoFrame, ringEdges, ringPoint, standing, writePhoto } from '../rings';
 import { circle, clearShot, fitShot, windowOf, type Shot } from '../shots';
 import type { Layout, Target } from '../types';
+import { AXIS_LINE } from './frame';
 import type { PlaceMaker } from './place';
 
 /** The stands with all the rows, and with the few that a small window has room for. */
@@ -74,9 +75,12 @@ export const racing: PlaceMaker = kit => {
       y -= mix(from < 0 ? 0 : 0.045, stands.air, stand);
       return row;
     });
-    const under = rows.findIndex(({ stand }) => stand === 1);
-    rows.slice(0, under).forEach(row => {
-      row.foot = mix(rows[under].foot, row.foot, row.stand);
+    // The first row leaves while the second one takes its place: what waits inside goes along from one to the other.
+    const leaving = Math.max(0, Math.floor(first.x));
+    const feet = rows.map(({ foot }) => foot);
+    const inside = mix(feet[leaving], feet[Math.min(RINGS - 1, leaving + 1)], first.x - leaving);
+    rows.slice(0, leaving + 1).forEach((row, i) => {
+      row.foot = mix(inside, feet[i], row.stand);
       row.grow *= row.stand;
     });
     return rows;
@@ -97,7 +101,7 @@ export const racing: PlaceMaker = kit => {
     // The same whichever rows are standing: the camera does not move while they change places.
     const middle = last - (rows - 1) / 2;
     const foot = top - (rows - 1) * (tallOf(middle, room) + air) - tallOf(middle, room * LARGER) - 0.05;
-    const clear = (kept: Vector3[], shot: Shot) => clearShot(shot, layout, [circle(edgeOf(last), foot), circle(BASE.bottomRadius, FLOOR)], kept);
+    const clear = (kept: Vector3[], shot: Shot) => clearShot(shot, layout, [circle(edgeOf(last), foot), circle(BASE.bottomRadius, FLOOR), AXIS_LINE], kept);
     if (beside(layout)) {
       const points = [-Math.PI / 2, 0, LAST].flatMap(a => [0, last].map(i => at(i, a, i ? foot : top)));
       // With few rows the base shows under them, and nothing may be written over it.

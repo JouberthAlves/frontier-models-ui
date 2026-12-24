@@ -76,7 +76,7 @@ export function writePhoto(pose: Pose, ring: number, photo: number, frame: Photo
   const r = hinge(ring, place);
   const size = 1 + FIRST.larger * first;
   frame.height = mix(PRINT.height, place.tall, up) * size;
-  frame.width = Math.max(0, r * (fanEdge(fan, slot + 0.5) - fanEdge(fan, slot - 0.5)) - mix(PRINT.seam, GAP, up)) * size;
+  frame.width = Math.max(0, r * (fanEdge(fan, slot + 0.5) - fanEdge(fan, slot - 0.5)) - mix((PRINT.seam * r) / ringMiddle(ring), GAP, up)) * size;
   const turn = pose.ringTurn + angle * (1 - TURNS * up) + HAND.turn * one * free;
   const rise = (up * Math.PI) / 2 - up * LEANS_BACK - HAND.lean * two * free;
   const [c, s] = [Math.cos(rise), Math.sin(rise)];

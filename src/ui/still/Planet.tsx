@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { insist } from '../../lib/images';
 import { clamp01, mix, smooth } from '../../lib/math';
 import { prefersReducedMotion } from '../../lib/motion';
 import { useStore, type Body } from '../../state/store';
@@ -63,12 +64,17 @@ export function Planet({ photo }: { photo: string }) {
     // The other photo is on its way: this one keeps the planet it has.
     if ((body === 'saturn') !== saturn) return;
     let gone = false;
-    const side = async (who: number): Promise<Side | null> => {
+    const side = async (who: number): Promise<Side> => {
       const [skin, film] = await Promise.all([loadSkin(who, body), saturn ? loadFilm(who) : null]);
-      return skin && { skin, film };
+      if (!skin || (saturn && !film)) throw new Error(`${body} ${who}`);
+      return { skin, film };
     };
-    void Promise.all([loadPainter(), side(author), other === null ? null : side(other)]).then(([painter, left, right]) => {
-      if (!gone && painter && left) desk.current?.lay(painter, { key: `${body} ${author}`, rival: other, author, body, side: left, beside: right });
+    // For as long as the connection takes to come back.
+    void insist(async () => {
+      if (gone) return;
+      const [painter, left, right] = await Promise.all([loadPainter(), side(author), other === null ? null : side(other)]);
+      if (!painter) throw new Error('light');
+      if (!gone) desk.current?.lay(painter, { key: `${body} ${author}`, rival: other, author, body, side: left, beside: right });
     });
     return () => {
       gone = true;
@@ -165,12 +171,13 @@ function createDesk(canvases: HTMLCanvasElement[]): Desk {
       shown = '';
       if (!request) request = requestAnimationFrame(tick);
     },
-    write({ globe }, photo) {
+    write({ globe: { x, y, r } }, photo) {
       const { turn, tilt } = getRoom();
       const { eye } = photos[photo];
       const reach = now?.side.film?.outer ?? 1;
-      const half = Math.ceil(globe.r * (reach * 1.04 + 0.02));
-      const [left, top] = [Math.floor(globe.x) - half, Math.floor(globe.y) - half];
+      const half = Math.ceil(r * (reach * 1.04 + 0.02));
+      const [left, top] = [Math.floor(x) - half, Math.floor(y) - half];
+      // Drawn again a moment later, when the frame may already say another place.
       paint = fine => {
         if (!painter || !now || !context || !front) return;
         const screen = Math.min(2, window.devicePixelRatio || 1);
@@ -178,8 +185,8 @@ function createDesk(canvases: HTMLCanvasElement[]): Desk {
         const size = Math.round(2 * half * density);
         for (const canvas of now.side.film ? canvases : canvases.slice(0, 1)) if (canvas.width !== size) canvas.width = canvas.height = size;
         const scale = size / (2 * half);
-        const unit = (globe.r * Math.sqrt(eye[2] ** 2 - 1)) / eye[2];
-        const seat = { width: size, height: size, x: (globe.x - left) * scale, y: (globe.y - top) * scale, scale: unit * scale, eye: eye as Vec };
+        const unit = (r * Math.sqrt(eye[2] ** 2 - 1)) / eye[2];
+        const seat = { width: size, height: size, x: (x - left) * scale, y: (y - top) * scale, scale: unit * scale, eye: eye as Vec };
         const mine = poseIn(now, turn, tilt);
         pose = mine;
         const { skin, film } = now.side;

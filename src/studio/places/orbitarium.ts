@@ -4,7 +4,8 @@ import { clamp01, mix } from '../../lib/math';
 import { AXIS, axisOf, FLOOR, LEAN, RING } from '../measures';
 import { FRONT, frontWedge, part, turnTo } from '../pose';
 import { box } from '../shots';
-import { closeup, type Closeup } from './frame';
+import { BALL, closeup, type Closeup } from './frame';
+import { createGlide } from './glide';
 import { leads } from './leads';
 import type { PlaceMaker } from './place';
 
@@ -14,8 +15,8 @@ export const OPEN = 0.09;
 const CLOSE = box(3.3, 2.95, 0.5, 0.5);
 const SHOT: Closeup = {
   beside: { az: -0.2, el: 0.3, target: [0, 0, 0], wide: CLOSE, tall: CLOSE },
-  over: { el: 0.2, top: axisOf(LEAN).multiplyScalar(AXIS.half), radius: 1 },
-  reach: [1.02, 1.02],
+  over: { el: 0.2, top: axisOf(LEAN).multiplyScalar(AXIS.half) },
+  subject: BALL,
   axis: true
 };
 /** On their way they open more, to pass the grip of the crank. */
@@ -28,6 +29,7 @@ const SLOW = 0.02;
 /** The rings go down to the table around the base, and the globe is alone in front of the camera. */
 export const orbitarium: PlaceMaker = kit => {
   const { rig } = kit;
+  const glide = createGlide(kit, layout => closeup(SHOT, layout, OPEN));
   /** Something that turns the globe is in the hand. */
   let held = false;
   let warm = 0;
@@ -66,6 +68,8 @@ export const orbitarium: PlaceMaker = kit => {
       if (kit.view.place !== 'orbitarium') return;
       const src = mapSrc(orbitArena[kit.view.author].id, 'earth');
       if (src === near) return;
+      // The open planet that is still on its way out is drawn with it.
+      if (near && kit.amount('author')) return fetchNear();
       if (near) kit.pictures.release(near);
       near = src;
       void kit.pictures.load(src, () => {}, { around: true, sharp: true });
@@ -73,7 +77,7 @@ export const orbitarium: PlaceMaker = kit => {
   }
 
   return {
-    shot: layout => closeup(SHOT, layout, OPEN),
+    shot: glide.shot,
     update(view, before) {
       // The hand that turns the globe is ahead of the page, and whoever comes from another place keeps the wedge that was
       // in front there: `step` tells the page.
@@ -84,6 +88,7 @@ export const orbitarium: PlaceMaker = kit => {
     },
     leave() {
       held = false;
+      glide.forget();
       window.clearTimeout(warm);
     },
     prepare: async () => {
@@ -91,11 +96,12 @@ export const orbitarium: PlaceMaker = kit => {
     },
     step() {
       if (kit.view.place !== 'orbitarium') return false;
+      const going = glide.step();
       const author = frontWedge(rig.globe.target);
       if (author !== kit.view.author) kit.emit({ type: 'author', author });
       // Whatever turned it, the globe stops with a wedge in front.
       else if (!held && Math.abs(rig.globe.v) < SLOW && Math.abs(Math.sin((rig.globe.target - turnTo(author)) / 2)) > 1e-3) rig.face(author);
-      return false;
+      return going;
     },
     pose(pose, amount) {
       const down = part(amount, 0.1, 1);

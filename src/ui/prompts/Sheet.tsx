@@ -46,21 +46,29 @@ export function Sheet({ prompt, front }: { prompt: string; front: boolean }) {
   const name = `${t.places[benchmark]} ${promptLabel(prompt)}`;
   const { groups, unknown } = receivers(benchmark);
   const asked = excerpt(prompt, lang);
-  const sheet = useRef<HTMLElement>(null);
-  // What shows of a sheet behind is its name.
+  const text = useRef<HTMLDivElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  /** It was brought to the front by the button that its name was: the focus stays on the name. */
+  const brought = useRef(false);
   useEffect(() => {
-    if (!front) sheet.current?.scrollTo({ top: 0, behavior: 'smooth' });
+    if (!front) text.current?.scrollTo({ top: 0 });
+    else if (brought.current) title.current?.focus({ preventScroll: true });
+    brought.current = false;
   }, [front]);
+  const bring = () => {
+    brought.current = true;
+    openPrompt(prompt);
+  };
   return (
-    <article ref={sheet} className="sheet" lang={lang === 'pt' ? 'pt-BR' : 'en'} data-front={front}>
-      <h2 className="sheet__name">
+    <article className="sheet" lang={lang === 'pt' ? 'pt-BR' : 'en'} data-front={front}>
+      <h2 ref={title} className="sheet__name" tabIndex={-1}>
         {front ? name : (
-          <button type="button" aria-label={t.prompts.bring(name)} onClick={() => openPrompt(prompt)}>
+          <button type="button" aria-label={t.prompts.bring(name)} onClick={bring}>
             {name}
           </button>
         )}
       </h2>
-      <div className="sheet__body" inert={!front}>
+      <div ref={text} className="sheet__body" inert={!front} onScroll={({ currentTarget }) => currentTarget.classList.toggle('is-scrolled', currentTarget.scrollTop > 2)}>
         <div className="sheet__asked">
           <p className="sheet__excerpt" style={{ '--fit': fitOf(plainText(asked)) }}>
             {asked.map(part =>
@@ -98,7 +106,7 @@ export function Sheet({ prompt, front }: { prompt: string; front: boolean }) {
               </div>
             ))}
           </dl>
-          {unknown.length > 0 && <p>{t.prompts.generation(list(unknown), unknown.length > 1)}</p>}
+          {unknown.length > 0 && <p>{t.prompts.unknown(list(unknown), unknown.length > 1, promptLabel(prompt))}</p>}
           {whole && (
             <a className="sheet__whole" href={promptUrl(benchmark, whole.path)} target="_blank" rel="noopener">
               <b>{t.prompts.whole}</b> <span>{t.prompts.lines(number(whole.lines))}</span>

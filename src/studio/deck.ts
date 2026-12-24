@@ -1,30 +1,23 @@
 import type { Group, Texture } from 'three';
 import { racingArena, sceneSrc } from '../data/archive';
-import { photoSrc } from '../data/assets';
-import { clamp01, mod, RAD, type Spring } from '../lib/math';
+import { photoSrc, REST } from '../data/assets';
+import { clamp01, mod, type Spring } from '../lib/math';
 import { loadSized } from './fine';
 import { PHOTOS } from './measures';
 import type { Crop, Paper } from './paper';
 import type { Kit } from './places/place';
+import { LIES } from './places/spots';
 
 /** What a print shows: a photo of the lap, or one of the fixed scenes. */
 export type Picture = { game: number; photo: number } | { game: number; scene: number };
 const srcOf = (picture: Picture) => {
   const { id } = racingArena[picture.game];
-  return 'photo' in picture ? photoSrc(id, picture.photo) : sceneSrc(id, picture.scene, 1600);
+  return 'photo' in picture ? photoSrc(id, picture.photo) : sceneSrc(id, picture.scene, 1920);
 };
 
 /** Prints in a pile: two under the one on top, one on its way and one to spare. */
 const PRINTS = 5;
 const SHOWN = 3;
-/** How each one lies: turn in radians, and out of the middle by a share of its width. Nobody squares a pile. */
-const LIES: [turn: number, x: number, y: number][] = [
-  [-0.55 * RAD, 0, 0],
-  [1.15 * RAD, 0.004, -0.004],
-  [-1.7 * RAD, -0.005, 0.002],
-  [0.6 * RAD, 0.003, 0.004],
-  [1.9 * RAD, -0.002, -0.005]
-];
 /** Large files that stay on the GPU: the ones in the pile and the next ones to each side. */
 const KEPT = 6;
 /** Speed of a print that comes or goes by itself. */
@@ -34,6 +27,8 @@ export interface Print {
   paper: Paper;
   /** 0: out of the window, to the right. 1: on the pile. */
   on: Spring;
+  /** How much deeper than its place in the pile it still is: one that is put under the others shows up slowly. */
+  sunk: Spring;
   /** Its place in the pile: the largest is on top. */
   order: number;
   lies: (typeof LIES)[number];
@@ -48,19 +43,23 @@ export function createDeck(kit: Kit, group: Group) {
   const prints: Print[] = LIES.slice(0, PRINTS).map((lies, i) => {
     const paper = kit.paper();
     group.add(paper.mesh);
-    return { paper, on: kit.spring(i < SHOWN ? 1 : 0, DEALT), order: -i, lies, src: '', large: false };
+    return { paper, on: kit.spring(i < SHOWN ? 1 : 0, DEALT), sunk: kit.spring(0, DEALT), order: -i, lies, src: '', large: false };
   });
   /** Height of the pile, as its order: the prints under a new one sink by the thickness of a paper. */
   const level = kit.spring(0, DEALT);
-  const files = new Map<string, Texture>();
-  const coming = new Map<string, Promise<Texture | null>>();
+  /** Each one in the size that was asked for: a window that grows needs them again. */
+  const files = new Map<string, { texture: Texture; width: number }>();
+  const coming = new Map<string, { file: Promise<Texture | null>; width: number }>();
+  /** Files that got a larger one in their place, while a print still shows them. */
+  const worn = new Set<Texture>();
   let width = 1024;
+  let timer = 0;
   let disposed = false;
 
   const pile = () => prints.filter(print => print.on.target === 1).sort((a, b) => b.order - a.order);
   const top = () => pile()[0];
   /** How far under the top a print is: 0 is the top, and from 3 on nothing of it shows. */
-  const rank = (one: Print) => level.x - one.order;
+  const rank = (one: Print) => level.x - one.order + one.sunk.x;
   /** The one that is furthest from being seen: out of the window, or the lowest of the pile. */
   function spare() {
     const out = prints.filter(({ on }) => on.target === 0).sort((a, b) => a.on.x - b.on.x)[0];
@@ -68,37 +67,59 @@ export function createDeck(kit: Kit, group: Group) {
     return out && (out.on.x < 0.02 || under.length <= SHOWN) ? out : under[under.length - 1];
   }
 
+  /** The file of a picture, if it has the px that a print shows now. */
+  function fileOf(src: string): Texture | null {
+    const file = files.get(src);
+    return file && file.width >= width ? file.texture : null;
+  }
+  function drop() {
+    for (const texture of [...worn, ...[...files.values()].map(file => file.texture)]) texture.dispose();
+    worn.clear();
+    files.clear();
+  }
+  const inUse = (texture: Texture) => prints.some(({ paper: { uniforms } }) => uniforms.uPicture.value === texture || uniforms.uNext.value === texture);
   function forget() {
-    for (const [src, texture] of files) {
+    for (const texture of worn) {
+      if (inUse(texture)) continue;
+      texture.dispose();
+      worn.delete(texture);
+    }
+    for (const [src, { texture }] of files) {
       if (files.size <= KEPT) return;
-      if (prints.some(print => print.src === src)) continue;
+      if (inUse(texture) || prints.some(print => print.src === src)) continue;
       texture.dispose();
       files.delete(src);
     }
   }
-  async function download(src: string): Promise<Texture | null> {
-    const texture = await loadSized(src, width);
-    // Nobody sees the pile any more.
-    if (disposed || !coming.delete(src)) {
+  async function download(src: string, size: number): Promise<Texture | null> {
+    const texture = await loadSized(src, size);
+    // Nobody sees the pile any more, or a larger one is on its way.
+    if (disposed || coming.get(src)?.width !== size) {
       texture?.dispose();
       return null;
     }
+    coming.delete(src);
     if (!texture) return null;
-    files.set(src, texture);
+    const before = files.get(src)?.texture;
+    files.set(src, { texture, width: size });
+    if (before) worn.add(before);
     forget();
     return texture;
   }
   function fetchFile(src: string): Promise<Texture | null> {
     const known = files.get(src);
-    if (known) {
+    const texture = fileOf(src);
+    if (known && texture) {
       // The last one asked for is the last one to go.
       files.delete(src);
       files.set(src, known);
-      return Promise.resolve(known);
+      return Promise.resolve(texture);
     }
-    const on = coming.get(src) ?? download(src);
-    coming.set(src, on);
-    return on;
+    const on = coming.get(src);
+    if (on && on.width >= width) return on.file;
+    const file = download(src, width);
+    coming.set(src, { file, width });
+    return file;
   }
 
   /** The sheet of the ring has every photo, small: a print is never empty while its file comes. */
@@ -136,7 +157,7 @@ export function createDeck(kit: Kit, group: Group) {
     if (same && (one.large || !large)) return;
     one.src = src;
     const { uAppear, uTurn } = one.paper.uniforms;
-    const file = files.get(src);
+    const file = fileOf(src);
     one.large = large || Boolean(file);
     if (!same || file) {
       const [small, crop] = file ? [file, undefined] : smallOf(picture);
@@ -147,23 +168,34 @@ export function createDeck(kit: Kit, group: Group) {
         uAppear.value = small ? 1 : 0;
       }
     }
-    if (file || !large) return;
+    if (!file && large) ask(one);
+  }
+  /** The large file of what a print shows, over what it has now. */
+  function ask(one: Print) {
+    const { src, paper } = one;
+    const { uAppear, uPicture } = paper.uniforms;
     void fetchFile(src).then(texture => {
-      if (one.src !== src) return;
+      if (one.src !== src || uPicture.value === texture) return;
       if (!texture) {
-        one.large = false;
+        one.large = coming.has(src);
         return;
       }
       if (uAppear.value) return turn(one, texture);
-      one.paper.picture(texture);
+      paper.picture(texture);
       kit.show(uAppear);
     });
+  }
+  /** The window grew: the print on top may need more px than its file has. */
+  function sharpen() {
+    const one = top();
+    if (!disposed && one.src && one.large && !fileOf(one.src)) ask(one);
   }
 
   function put(one: Print, order: number, on: 0 | 1) {
     one.order = order;
     one.on.x = one.on.target = on;
     one.on.v = 0;
+    one.sunk.x = one.sunk.target = 0;
   }
 
   return {
@@ -172,10 +204,14 @@ export function createDeck(kit: Kit, group: Group) {
     top,
     /** How many px of the screen a print takes across. */
     size(px: number) {
+      const before = width;
       width = Math.min(1920, Math.max(640, Math.ceil(px / 256) * 256));
+      if (width <= before) return;
+      window.clearTimeout(timer);
+      timer = window.setTimeout(sharpen, REST * 2);
     },
     /** Once the print on top has its large file. */
-    arrived: async () => void (await coming.get(top().src)),
+    arrived: async () => void (await coming.get(top().src)?.file),
     /** Nobody sees the pile any more: all its files go. */
     release() {
       coming.clear();
@@ -186,8 +222,8 @@ export function createDeck(kit: Kit, group: Group) {
         one.paper.next(null);
         one.paper.uniforms.uAppear.value = 0;
       }
-      files.forEach(texture => texture.dispose());
-      files.clear();
+      window.clearTimeout(timer);
+      drop();
     },
     /** The files a hand may ask for next. */
     expect(pictures: Picture[]) {
@@ -227,11 +263,16 @@ export function createDeck(kit: Kit, group: Group) {
       one.on.speed = DEALT;
       one.on.target = on;
       level.target = top().order;
-      // As the pile goes up again another one shows at the bottom of it.
-      for (let under = pile(); under.length < SHOWN; under = pile()) {
+    },
+    /** As the pile goes up again another one shows at the bottom of it. Asked every frame: after a few quick steps back
+     *  the ones to put there are still on their way out. */
+    fill() {
+      for (let under = pile(); under.length && under.length < SHOWN; under = pile()) {
         const more = prints.find(({ on: { target, x } }) => target === 0 && x < 0.02);
         if (!more) return;
         put(more, under[under.length - 1].order - 1, 1);
+        more.sunk.x = Math.max(0, SHOWN - rank(more));
+        more.sunk.target = 0;
       }
     },
     /** Every print that is in the window, how far it is under the top and how much of it is there: the fourth from the
@@ -239,9 +280,9 @@ export function createDeck(kit: Kit, group: Group) {
     seen: () => prints.filter(one => one.on.x > 0.001 && rank(one) < SHOWN - 0.01).map(one => ({ one, rank: rank(one), there: clamp01(SHOWN - rank(one)) })),
     dispose() {
       disposed = true;
+      window.clearTimeout(timer);
       prints.forEach(({ paper }) => paper.dispose());
-      files.forEach(texture => texture.dispose());
-      files.clear();
+      drop();
     }
   };
 }

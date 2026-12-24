@@ -38,7 +38,7 @@ export function Pile({ photo, index, game }: { photo: string; index: number; gam
       const at = mod(stop + away, PHOTOS);
       return { key: `${game} ${at}`, small: printOf(game, at), large: photoSrc(id, at) };
     };
-    const fixed = scene !== null && { key: `${game} s${scene}`, small: sceneSrc(id, scene, 640), large: sceneSrc(id, scene, 1600) };
+    const fixed = scene !== null && { key: `${game} s${scene}`, small: sceneSrc(id, scene, 640), large: sceneSrc(id, scene, 1920) };
     const before = last.current ?? { stop, scene };
     const forward = before.scene === scene ? scene !== null || mod(stop - before.stop, PHOTOS) < PHOTOS / 2 : scene !== null;
     // Pulled to either side, a fixed scene makes room for the photo the lap was on.

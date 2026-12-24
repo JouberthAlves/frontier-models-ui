@@ -27,3 +27,7 @@
   .has-notice .racing .track { width: min(30 * var(--u), 52svh - 1.2 * var(--notice)); }
   .has-notice .racing .actions { width: max-content; }
 }
+/* A low window gives it no room: it lies over the corner of the model for a few seconds. */
+@media (max-height: 479.98px) and (min-aspect-ratio: 1/1) {
+  .notice { left: auto; right: calc(max(1.4vw, 10px) + env(safe-area-inset-right)); top: auto; bottom: 0; max-width: min(31vw, 25em); z-index: 1; }
+}

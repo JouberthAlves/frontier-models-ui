@@ -52,10 +52,12 @@ function open(game: number, from: number) {
   return { game, audio };
 }
 
+export const pauseLap = () => lap?.audio.pause();
+
 /** Plays, or pauses, the lap of a game. The first time it starts at a fraction of the lap, 0 to 1; a paused one goes on
  *  from where it was. */
 export function toggleLap(game: number, from = 0) {
-  if (playing === game) return lap?.audio.pause();
+  if (playing === game) return pauseLap();
   if (lap?.game !== game) {
     stop();
     lap = open(game, from);

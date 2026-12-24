@@ -1,11 +1,17 @@
-/* The studio in photos (src/ui/still): the room of the canvas, and what is laid on it. */
-.still { isolation: isolate; overflow: hidden; cursor: default; }
+/* The studio in photos (src/ui/still): the room of the canvas, and what is laid on it. Without a photo it is the table in
+   the sun. */
+.still { isolation: isolate; overflow: hidden; background: #dc9728; cursor: default; }
 .is-dragging .still { cursor: inherit !important; }
 .still__shot { position: absolute; inset: 0; animation: appear 0.35s ease-out; }
+.still__rim { position: absolute; left: 0; top: 0; border: 0 solid transparent; }
 :is(.still__photo, .still__globe, .still__planet, .still__cup, .still__pile) { position: absolute; left: 0; top: 0; max-width: none; }
 .still__globe img { position: absolute; inset: 0; width: 100%; height: 100%; animation: appear 0.3s ease-out; }
 
-.still__grain { position: absolute; inset: 0; background: var(--grain); }
+.still__grain { position: absolute; inset: 0; }
+
+/* The words of a place come before its photo: the one of the place before it goes, and what has to lie on a piece waits. */
+.is-coming .still__shot { opacity: 0; transition: opacity 0.25s; }
+.is-coming :is(.ledges, .print-name, .sheet-layer, .prints) { opacity: 0 !important; }
 
 /* ---------- papers ---------- */
 /* Creams measured on the ones of the studio, in the same light. */
@@ -21,7 +27,9 @@
 .still__print::after { content: ''; position: absolute; inset: 0; z-index: 1; background: rgb(46 26 6 / var(--dim, 0)); }
 
 .still__held { background: #cdc8c5; box-shadow: 1px 2px 3px rgb(40 20 0 / 0.35); transition: translate 0.5s var(--glide), background-color 0.4s; }
-.still__held:last-child { background: #e6e2df; box-shadow: 1px 2px 3px rgb(40 20 0 / 0.35), 14px 18px 34px rgb(40 20 0 / 0.42); }
+/* It is held far over the table, and in the studio throws no shadow on it: here only a little, that ends before the words
+   under it. */
+.still__held:last-child { background: #e6e2df; box-shadow: 1px 2px 3px rgb(40 20 0 / 0.35), 4px 6px 12px rgb(40 20 0 / 0.26); }
 .still__held.is-held { transition: none; }
 /* The cream margin is 1.5% of the width on every side. */
 .still__held img { position: absolute; left: 1.5%; top: 2.606%; width: 97%; height: auto; filter: brightness(1.03); }
@@ -29,7 +37,8 @@
 
 /* The ink of the prompts, whose papers are in the room (Papers.tsx), and the prints of the archive come up with it. */
 .is-flat .sheet, .is-flat .print { animation: appear 0.35s ease-out; }
-/* The shadow of the model falls on them too: a part of the same picture on each one (Shade.tsx). */
+/* The shadow of the model falls on them too, but not on their pictures: a part of the same photo on each one (Shade.tsx). */
+.is-flat .print img { z-index: 1; }
 .is-flat .print::after { content: ''; position: absolute; inset: 0; background: var(--shade) var(--shade-at, 9999px 0) / var(--shade-size) no-repeat; }
 
 @media (prefers-reduced-motion: reduce) {

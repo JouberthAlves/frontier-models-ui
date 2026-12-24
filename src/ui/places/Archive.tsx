@@ -18,7 +18,7 @@ export function Archive({ titleRef, columnRef }: PlaceProps) {
           {t.archive.title}
         </h1>
         <p>
-          {t.archive.next.racing} {t.archive.next.orbitarium}
+          {t.home.archive} <span>{t.archive.next.racing} {t.archive.next.orbitarium}</span>
         </p>
       </div>
     </section>

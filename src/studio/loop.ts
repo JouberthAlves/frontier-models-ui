@@ -8,6 +8,9 @@ const PATIENCE = 6;
 /** Frames measured before deciding, or fewer when they already took this many ms. */
 const SAMPLE = 14;
 const ENOUGH = 1500;
+/** Frames in a row that may fail before the studio gives up. One that failed says nothing about the next one, and with no
+ *  next one the picture would stay as it is for good. */
+const TRIES = 60;
 
 interface LoopOptions {
   /** Moves everything by `dt` seconds and draws. Says whether something still moves. */
@@ -34,6 +37,7 @@ export function createLoop({ frame, resize, smallest, next, rest }: LoopOptions)
   let shrink = false;
   let good = 0;
   const times: number[] = [];
+  let failed = 0;
   let disposed = false;
 
   function measure(ms: number) {
@@ -67,10 +71,15 @@ export function createLoop({ frame, resize, smallest, next, rest }: LoopOptions)
     }
     const dt = fresh ? 1 / 60 : Math.min(0.05, (now - before) / 1000);
     before = now;
-    if (frame(dt)) {
-      request = requestAnimationFrame(tick);
-      return;
+    let moving = failed < TRIES;
+    try {
+      moving = frame(dt);
+      failed = 0;
+    } finally {
+      // Also after an error, which goes on its way to the console.
+      if (moving) request = requestAnimationFrame(tick);
     }
+    if (moving) return;
     before = 0;
     stopped = now;
     if (!sharp) {

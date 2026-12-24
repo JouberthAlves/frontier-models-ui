@@ -1,4 +1,4 @@
-import { BASE, DRAWER, FLOOR, RING, RINGS, RINGS_OUTER } from '../measures';
+import { BASE, baseRadius, DRAWER, FLOOR, RING, RINGS, RINGS_OUTER } from '../measures';
 import { EXTRAS } from './extras';
 import { f } from './number';
 import { RING_POSE, RING_SHADE } from './rings';
@@ -115,6 +115,8 @@ float coneLight(vec3 p, Ray ray, float top, float push, float wide) {
   vec2 at = from + way * t;
   float y = p.y + ray.dir.y * t;
   float r = mix(${f(BASE.bottomRadius - 0.014)}, ${f(BASE.topRadius)}, (y - FLOOR) / ${f(BASE.top - FLOOR)});
+  // The front of the drawer stops short of the table: at its foot the slice would show around it.
+  if (push > 0.) r -= .04;
   float past = max(length(at) - r, abs(at.x) - wide);
   return open(past / (t * ray.spread + .003));
 }
@@ -140,7 +142,7 @@ float rodsLight(vec3 p, Ray ray) {
 
 float standLight(vec3 p, Ray ray) {
   float light = coneLight(p, ray, BASE_TOP, 0., 9.);
-  if (uDrawer > .001) light *= coneLight(p, ray, ${f(DRAWER.high)}, uDrawer, ${f(BASE.bottomRadius * Math.sin(DRAWER.half))});
+  if (uDrawer > .001) light *= coneLight(p, ray, ${f(DRAWER.high)}, uDrawer, ${f(baseRadius(DRAWER.high) * Math.sin(DRAWER.half))});
   return light;
 }
 

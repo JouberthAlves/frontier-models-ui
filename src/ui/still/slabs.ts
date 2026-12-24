@@ -1,6 +1,7 @@
 import { olderRuns, promptKeys } from '../../data/archive';
 import { clamp01, mix, RAD, smooth, type Spring } from '../../lib/math';
-import { ASTRAY, GROUPS, scatter, TURN, type layTable } from '../../studio/places/table';
+import { peekOf, sheetAt } from '../../studio/places/spots';
+import { ASTRAY, GROUPS, headOf, scatter, TURN, type layTable } from '../../studio/places/table';
 import type { Frame, Layout, Slab } from '../../studio/types';
 
 // Where the papers of the prompts and of the archive lie on the page, as the 3D studio lays them.
@@ -15,20 +16,13 @@ function writeSlab(out: Slab, x: number, y: number, w: number, h: number, turn: 
   });
 }
 
-/** The same numbers as in studio/places/prompts.ts. */
-const TURNS = [0.6, -1.1];
-const ASIDE = 0.45;
-const APART = [-0.45, 0.67];
-export const peekOf = ({ width, height }: Layout) => Math.max(44, 3.6 * Math.min(width / 100, height / 54));
-
 /** `behind`: 0 for the sheet in front, 1 for the other one, and in between while they change places. */
 export function writeSheets(frame: Frame, layout: Layout, behind: Spring[], there: number) {
   const { x, y, w, h } = layout.column;
   const peek = peekOf(layout);
   promptKeys.forEach((_, i) => {
-    const b = clamp01(behind[i].x);
-    const aside = b * ASIDE * peek + APART[i % 2] * w * Math.sin(Math.PI * b) ** 0.9;
-    writeSlab(frame.sheets[i], x + w / 2 + aside, y + h / 2 - b * peek, w, h, -mix(TURNS[0], TURNS[1], b) * RAD, there);
+    const at = sheetAt(i, clamp01(behind[i].x), w, peek);
+    writeSlab(frame.sheets[i], x + w / 2 + at.x, y + h / 2 + at.y, w, h, -at.turn * RAD, there);
   });
   frame.sheetOnTop = behind.reduce((top, { x: b }, i) => (b < behind[top].x ? i : top), 0);
 }
@@ -60,15 +54,18 @@ export function writeOlder(frame: Frame, { deal, held, bare }: Table, lifted: Li
     const print = frame.older[index];
     writeSlab(print, x, y, grown(spot.w, hand.w), grown(spot.h, hand.h), -turn * RAD, there);
     print.near = near;
+    print.part = deal.groups[group].parts[n];
     Object.assign(print.small, { w: spot.w, h: spot.h });
-    Object.assign(print.large, { w: hand.w, h: hand.h });
+    Object.assign(print.large, { w: hand.w, h: hand.h, picture: hand.picture, side: hand.side });
     if (picked.x > most) [top, most] = [index, picked.x];
   }
   frame.olderOnTop = top;
-  deal.groups.forEach(({ title, end }, k) => {
-    Object.assign(frame.piles[k].title, { x: title.x - slide * deal.pitch, y: title.y });
-    Object.assign(frame.piles[k].end, { x: title.x - slide * deal.pitch, y: end });
+  deal.groups.forEach((own, k) => {
+    const head = headOf(own, deal, slide);
+    const x = head.x - slide * deal.pitch;
+    Object.assign(frame.piles[k], { title: { x, y: own.title.y }, end: { x, y: own.end }, first: own.first, there: head.there });
   });
   frame.pitch = deal.pitch;
+  frame.parts = deal.parts;
   frame.part = slide;
 }

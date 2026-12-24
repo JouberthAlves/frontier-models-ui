@@ -1,10 +1,13 @@
-import { useRef, type KeyboardEvent, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useRef, type KeyboardEvent, type RefObject } from 'react';
 import { orbitArena } from '../data/archive';
 import { useI18n } from '../i18n/i18n';
 import { PHOTOS } from '../lib/lap';
-import { go, openAuthor, useStore } from '../state/store';
+import { clamp } from '../lib/math';
+import { getState, go, openAuthor, useStore } from '../state/store';
+import { LIMITS } from '../studio/places/spots';
 import type { Frame, Target } from '../studio/types';
 import { ellipseIn, LEAN } from './ellipse';
+import { findOpen, measureRoom, type Point } from './guide/room';
 import { useFrame } from './lay';
 import { stage, useLive } from './stage';
 
@@ -109,7 +112,7 @@ export function RingsHandle() {
       aria-label={t.sliders.rings}
       aria-valuemin={1}
       aria-valuemax={PHOTOS}
-      onKeyDown={onKey(step => stage.studio?.turnRings(step), (last, now) => stage.studio?.turnRings((last ? PHOTOS : 1) - now), home ? () => go('racing') : undefined)}
+      onKeyDown={onKey(step => stage.studio?.turnRings(step), last => stage.studio?.turnRings((last ? PHOTOS - 1 : 0) - stage.stop), home ? () => go('racing') : undefined)}
     />
   );
 }
@@ -138,16 +141,44 @@ export function PlanetHandle() {
   );
 }
 
+/** px that the two lines of the focus take around a handle, and from there to the edge of the page. */
+const FOCUS = 12;
 /** Moves the lamp around the table and over it. In every place. */
 export function LightHandle() {
   const { t } = useI18n();
   const live = useLive();
-  const handle = useHandle((element, { globe: { x, y, r }, light: { around, height }, there }) => {
-    // On the table, over the shadow of the rings, between the globe and the text. Seen from above, past the rings; and
-    // never out of the page, even where the model is.
-    fit(element, Math.max(8, x - 1.9 * r - TARGET / 2), y + (there.archive > 0.5 ? 3.3 : 1.55) * r - TARGET / 2, TARGET, TARGET);
+  /** Open table for it, looked for when the keyboard comes. */
+  const open = useRef<Point | null>(null);
+  const last = useRef<Frame | null>(null);
+  const follow = (element: HTMLElement, frame: Frame) => {
+    last.current = frame;
+    const { globe: { x, y, r }, light: { around, height } } = frame;
+    if (document.activeElement !== element) open.current = null;
+    else if (!open.current && frame.there[getState().place] === 1) {
+      // Over the shadow of the rings, between the globe and the text, or as close to there as nothing is in the way.
+      const place = getState().place;
+      const size = TARGET + 2 * FOCUS;
+      const best = { x: x - 1.9 * r - size / 2, y: y + (place === 'archive' ? 3.3 : 1.55) * r - size / 2 };
+      const room = measureRoom(place, frame);
+      const from = [{ x: clamp(best.x, 0, room.page.w - size), y: clamp(best.y, 0, room.page.h - size) }];
+      // Where the papers cover the whole table it stands on one of them, and still over no word.
+      open.current = findOpen({ w: size, h: size }, from, room) ?? findOpen({ w: size, h: size }, from, { ...room, model: [] });
+    }
+    const spot = open.current ?? { x: 0, y: window.innerHeight - TARGET - 2 * FOCUS };
+    fit(element, spot.x + FOCUS, spot.y + FOCUS, TARGET, TARGET);
     say(element, Math.round(around), t.sliders.sun(Math.round(around), Math.round(height)));
+  };
+  const handle = useHandle(follow);
+  // Another window, or words that have only now come in.
+  const again = useEffectEvent(() => {
+    open.current = null;
+    if (handle.current && last.current) follow(handle.current, last.current);
   });
+  useEffect(() => {
+    const events = new AbortController();
+    for (const type of ['resize', 'animationend']) window.addEventListener(type, () => again(), { signal: events.signal });
+    return () => events.abort();
+  }, []);
   if (!live) return null;
   const push = (across: number, up: number) => {
     stage.studio?.moveLight(across * LIGHT_STEP[0], up * LIGHT_STEP[1]);
@@ -160,8 +191,8 @@ export function LightHandle() {
       role="slider"
       tabIndex={0}
       aria-label={t.sliders.light}
-      aria-valuemin={-180}
-      aria-valuemax={180}
+      aria-valuemin={LIMITS.around[0]}
+      aria-valuemax={LIMITS.around[1]}
       onKeyDown={onPush(push, () => stage.studio?.resetLight())}
       {...pointsAt({ kind: 'table' })}
     />

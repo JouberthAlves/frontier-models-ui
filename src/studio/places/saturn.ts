@@ -2,7 +2,7 @@ import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, Line
 import { orbitArena } from '../../data/archive';
 import { ringsSrc } from '../../data/assets';
 import { poseOf } from '../../data/poses';
-import { loadImage } from '../../lib/images';
+import { insist, loadImage } from '../../lib/images';
 import { mix, smooth } from '../../lib/math';
 import { VEIL, VEIL_VERTEX } from '../glsl/planet';
 import type { Kit } from './place';
@@ -11,6 +11,9 @@ const LONG = 1024;
 /** Steps from edge to edge that the light reads. */
 const STOPS = 256;
 const SEGMENTS = 256;
+
+/** Tries for the rings, some minutes in all: a planet that came without them would never get them. */
+const TRIES = 16;
 
 /** The rings of one author, from the inner edge to the outer. */
 interface Film {
@@ -99,24 +102,34 @@ export function createSaturn(kit: Kit) {
   light.uVeil.value = veil;
   const place = new Matrix4();
   let authors: [number, number | null] | null = null;
+  let asked = 0;
 
   return {
     meshes: halves.map(({ mesh }) => mesh),
     /** Resolves when the rings of an author can be drawn, or could not be had. */
     load(author: number): Promise<Film | null> {
-      const film = films.get(author) ?? readFilm(author);
+      const read = async () => {
+        const film = await readFilm(author);
+        if (!film) throw new Error('No rings');
+        return film;
+      };
+      const film = films.get(author) ?? insist(read, TRIES);
       films.set(author, film);
       return film;
     },
     /** Whose rings come out next. */
     async choose(left: number, right: number | null) {
+      const mine = ++asked;
+      // While theirs are on the way nobody wears the rings of the one before.
+      authors = authors?.[0] === left ? [left, null] : null;
       const pair = [await this.load(left), right === null ? null : await this.load(right)];
+      if (mine !== asked) return;
       authors = [left, right];
       pair.forEach((film, i) => {
-        if (!film) return;
-        halves[i].uniforms.uLit.value = film.lit;
-        halves[i].uniforms.uDark.value = film.dark;
-        for (let k = 0; k < STOPS; k++) stops[k * 2 + i] = film.cover[k];
+        // Without them that half has none: better than the rings of somebody else.
+        halves[i].uniforms.uLit.value = film?.lit ?? null;
+        halves[i].uniforms.uDark.value = film?.dark ?? null;
+        for (let k = 0; k < STOPS; k++) stops[k * 2 + i] = film?.cover[k] ?? 0;
       });
       veil.needsUpdate = true;
       kit.wake();
@@ -126,8 +139,8 @@ export function createSaturn(kit: Kit) {
     write(out: number, turn: Quaternion, middle: Vector3, divide: number, right: Vector3) {
       const there = authors !== null && out > 0.001;
       const shared = there && authors![1] !== null && divide > 0;
-      halves[0].mesh.visible = there;
-      halves[1].mesh.visible = shared;
+      halves[0].mesh.visible = there && halves[0].uniforms.uLit.value !== null;
+      halves[1].mesh.visible = shared && halves[1].uniforms.uLit.value !== null;
       light.uVeilAt.value.set(middle.x, middle.y, middle.z, there ? smooth(out * 3) : 0);
       if (!authors || !there) return;
       halves[0].uniforms.uHalf.value = shared ? -1 : 0;

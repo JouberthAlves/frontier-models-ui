@@ -7,11 +7,13 @@
 //
 //   public/still/<place>-<shape>.webp            and -small, half as large
 //   public/still/laps/<runId>/<photo>.webp       the photos of a lap, for the prints of the elected row
+//   public/still/grain.webp                      the grain of the film, laid over all of them
 //   src/ui/still/photos.json                     what is where on each photo, and how the engine frames each place
 //
-// Lying windows get one photo and upright ones another (an open planet has a third, for squarish ones), both with more table around than any window from 375 to 1920 px
-// wide shows, and as many px as a screen of 1920 needs. The stands have one for seven rows and one for three, which low
-// windows use too. What the page draws by itself is left out: papers, the prints of the elected row, the open planet.
+// Lying windows get one photo and upright ones another (an open planet has a third, for squarish ones), both with as much
+// table around as the usual windows show, and as many px as a screen of 1920 needs. In the others the page goes on with the
+// table at the edges of the photo (Room.tsx). The stands have one for seven rows and one for three, which low windows use
+// too. What the page draws by itself is left out: papers, the prints of the elected row, the open planet.
 /* global inside */
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -28,30 +30,29 @@ const arena = name => runs.filter(run => run.benchmark === name && run.category 
 const [games, authors] = [arena('racing'), arena('orbitarium')];
 
 /** The window that each shape is taken from: the lens keeps its perspective. */
-const WINDOWS = { lying: [1440, 900], square: [960, 940], upright: [600, 960], low: [844, 390] };
-/** How far a photo goes from the point it is framed by, in units of the studio: left, right, up and down. It is what the
- *  windows from 375 x 667 to 1920 x 1200 need, and a little more. `px`: of the file, per unit. */
+const WINDOWS = { lying: [1440, 900], square: [960, 940], upright: [600, 960] };
+/** How far a photo goes from the point it is framed by, in units of the studio: left, right, up and down. `px`: of the file,
+ *  per unit. */
 const PHOTOS = [
-  { name: 'home-lying', hash: '#/', reach: [7.9, 3.7, 2.9, 4.1], px: 224 },
-  { name: 'home-upright', hash: '#/', reach: [4.2, 3.1, 2.5, 7], px: 230 },
+  { name: 'home-lying', hash: '#/', reach: [8.6, 5.4, 2.9, 4.1], px: 224 },
+  { name: 'home-upright', hash: '#/', reach: [4.5, 3.8, 2.6, 8], px: 230 },
   ...games.flatMap(id => [
-    { name: `racing-${id}-all`, hash: `#/corrida/${id}`, stands: true, reach: [7.5, 4.2, 2.2, 4.9], px: 225 },
-    { name: `racing-${id}-few`, hash: `#/corrida/${id}`, stands: true, reach: [10.2, 4.7, 2.3, 9.3], px: 190 }
+    { name: `racing-${id}-all`, hash: `#/corrida/${id}`, stands: true, reach: [9.7, 7.4, 2.9, 5.1], px: 215 },
+    { name: `racing-${id}-few`, hash: `#/corrida/${id}`, stands: true, reach: [12.5, 6.2, 2.6, 13], px: 180 }
   ]),
-  { name: 'orbitarium-lying', hash: '#/orbitarium', reach: [6.3, 2.7, 2.3, 2.3], px: 328 },
-  { name: 'orbitarium-upright', hash: '#/orbitarium', reach: [4.1, 4.1, 2.5, 8.7], px: 230 },
+  { name: 'orbitarium-lying', hash: '#/orbitarium', reach: [7.7, 4.7, 2.8, 2.6], px: 320 },
+  { name: 'orbitarium-upright', hash: '#/orbitarium', reach: [5.5, 5.5, 3, 12.5], px: 210 },
   ...['lying', 'upright'].flatMap(shape => [
-    { name: `planet-${shape}`, hash: '#/orbitarium/', body: 'earth', reach: shape === 'lying' ? [6.4, 2.5, 2.5, 2] : [3.6, 3.6, 2.1, 9.7], px: shape === 'lying' ? 340 : 230 },
-    { name: `saturn-${shape}`, hash: '#/orbitarium/', body: 'saturn', reach: shape === 'lying' ? [9, 4.5, 3.4, 3.4] : [5.2, 5.2, 3, 11], px: shape === 'lying' ? 230 : 160 }
+    { name: `planet-${shape}`, hash: '#/orbitarium/', body: 'earth', reach: shape === 'lying' ? [7.7, 4.3, 2.5, 2.2] : [6, 6, 3, 15], px: shape === 'lying' ? 330 : 200 },
+    { name: `saturn-${shape}`, hash: '#/orbitarium/', body: 'saturn', reach: shape === 'lying' ? [9.6, 5.7, 3.4, 3.8] : [7, 7, 3.2, 16], px: shape === 'lying' ? 230 : 160 }
   ]),
-  { name: 'planet-square', hash: '#/orbitarium/', body: 'earth', reach: [3.7, 2, 3.7, 2.8], px: 340 },
-  { name: 'saturn-square', hash: '#/orbitarium/', body: 'saturn', reach: [5.7, 3.4, 4.2, 4.2], px: 230 },
-  { name: 'prompts-lying', hash: '#/pedidos', papers: true, reach: [11.9, 4.1, 5.2, 2.5], px: 190 },
+  { name: 'planet-square', hash: '#/orbitarium/', body: 'earth', reach: [4.4, 3, 3.7, 3.4], px: 330 },
+  { name: 'saturn-square', hash: '#/orbitarium/', body: 'saturn', reach: [6.5, 4.4, 4.2, 4.6], px: 230 },
+  { name: 'prompts-lying', hash: '#/pedidos', papers: true, reach: [11.9, 6, 5.2, 2.5], px: 185 },
   { name: 'prompts-upright', hash: '#/pedidos', papers: true, reach: [9.8, 10.1, 4.5, 19], px: 90 },
-  { name: 'archive-lying', hash: '#/arquivo', papers: true, reach: [4.9, 16, 7, 9.4], px: 97 },
-  // Where the two groups of old runs take turns the table slides, and there has to be more of it.
-  { name: 'archive-low', hash: '#/arquivo', papers: true, reach: [6.8, 43.5, 5.8, 9.7], px: 42 },
-  { name: 'archive-upright', hash: '#/arquivo', papers: true, reach: [-2.2, 15.6, 6.4, 9.2], px: 125 }
+  { name: 'archive-lying', hash: '#/arquivo', papers: true, reach: [6.8, 26, 7, 9.7], px: 97 },
+  // The table slides to the left: there has to be more of it to the right.
+  { name: 'archive-upright', hash: '#/arquivo', papers: true, reach: [-2.2, 20, 6.4, 9.2], px: 125 }
 ];
 /** The author that the ball of the open planet is taken with: no flat Earth, and rings of the usual size. */
 const [ROUND, RINGED] = ['gemini-4-argon-source', 'gpt-6.3-astra-persistent-v3-source'];
@@ -89,8 +90,27 @@ async function publishLaps() {
   say(`laps: ${(bytes / games.length / 40 / 1024).toFixed(0)} KB a photo`);
 }
 
+/** Px across, and the most that one of them darkens or lightens what is under it, of 255. */
+const GRAIN = { size: 128, most: 6 };
+async function publishGrain() {
+  const { size, most } = GRAIN;
+  const data = Buffer.alloc(size * size * 4);
+  for (let i = 0; i < size * size; i++) {
+    // Repeatable: the file only changes with these numbers.
+    const n = Math.sin(i * 127.1 + 311.7) * 43758.5453;
+    const much = (n - Math.floor(n)) * 2 - 1;
+    data.fill(much > 0 ? 255 : 0, i * 4, i * 4 + 3);
+    data[i * 4 + 3] = Math.round(Math.abs(much) * most);
+  }
+  const { size: bytes } = await sharp(data, { raw: { width: size, height: size, channels: 4 } }).webp({ lossless: true, effort: 6 }).toFile(join(OUT, 'grain.webp'));
+  say(`grain ${(bytes / 1024).toFixed(0)} KB`);
+}
+
 const facts = JSON.parse(await readFile(FACTS, 'utf8'));
+/** The author in front at the start: the photos of the globe show the same one, and the page lays the others over it. */
+facts.front = 'gpt-6.3-astra-persistent-v3-source';
 if (wanted('laps')) await publishLaps();
+if (wanted('grain')) await publishGrain();
 if (!wanted('framing') && !PHOTOS.some(({ name }) => wanted(name))) process.exit();
 const studio = await openStudio();
 const { page } = studio;
@@ -113,6 +133,10 @@ for (const photo of PHOTOS) {
   const { name, reach, px, stands, papers, body } = photo;
   if (!wanted(name)) continue;
   await visit(photo);
+  if (name.startsWith('orbitarium')) {
+    await frontAuthor(authors.indexOf(facts.front));
+    await visit(photo);
+  }
   const seen = await page.evaluate(measure, { rows: Boolean(stands), stand: name.startsWith('prompts') });
   const [x, y, unit] = seen.at;
   const box = { x: Math.round(x - reach[0] * unit), y: Math.round(y - reach[2] * unit), w: Math.round((reach[0] + reach[1]) * unit), h: Math.round((reach[2] + reach[3]) * unit) };
@@ -126,22 +150,22 @@ for (const photo of PHOTOS) {
     // Behind an open game the stands are out of focus: a few px say all there is.
     const race = name.replace('racing', 'race');
     await keep(race, await png({ soft: true }, box, 0.75), Math.round(box.w * 0.5), { quality: 90 });
-    facts.photos[race] = { ...describe({ ...seen, rows: undefined, slots: undefined }, box, [Math.round(box.w * 0.5)]) };
+    facts.photos[race] = describe({ ...seen, rows: undefined, slots: undefined }, box, [Math.round(box.w * 0.5)]);
   }
-  if (body || name.startsWith('orbitarium')) facts.photos[name].outline = round(seen.outline.flatMap(([a, b]) => [a - box.x, b - box.y]), 0);
   if (name.startsWith('orbitarium')) await globes(name, box, wide / box.w);
   if (body) await stand(name, seen, box, wide / box.w);
   if (name.startsWith('archive')) await shade(name, box, wide / box.w / 2);
 }
 
 /** What was measured, counted from the corner of the photo. */
-function describe({ at, globe, eye, plane, radii, rings, shadow, base, rows, slots }, { x, y, w, h }, files) {
+function describe({ at, globe, eye, plane, radii, rings, shadow, base, rows, slots, dark, kept }, { x, y, w, h }, files) {
   const move = points => points.map((n, i) => n - (i % 2 ? y : x));
   return {
     w, h, files,
     ...round({ at: [at[0] - x, at[1] - y], globe: [globe[0] - x, globe[1] - y, globe[2]], rings: [rings[0] - x, rings[1] - y, rings[2], rings[3]], drawer: move(hull(base).flat()) }),
     at: round([at[0] - x, at[1] - y, at[2]], 2),
     ...round({ eye, plane, radii, shadow }, 3),
+    ...(dark && round({ dark: dark.map(line => move(line.flat())), kept: move(kept.flat()) }, 0)),
     ...(rows && round({ rows: rows.map(row => row.flatMap(([a, b, top]) => [a - x, b - y, top - y])), slots: slots.map(move) }))
   };
 }
@@ -162,6 +186,9 @@ function hull(points) {
   return [...half(sorted), ...half(sorted.reverse())];
 }
 
+function frontAuthor(author) {
+  return page.evaluate(async ([store, who]) => (await import(store)).setAuthor(who), [STORE, author]);
+}
 /** The globe with each author in front: the part of the photo that changes. */
 async function globes(name, box, scale) {
   const { globe } = facts.photos[name];
@@ -169,7 +196,7 @@ async function globes(name, box, scale) {
   const piece = { x: Math.floor(x - r), y: Math.floor(y - r), w: Math.ceil(2 * r) + 1, h: Math.ceil(2 * r) + 1 };
   facts.photos[name].piece = [piece.x - box.x, piece.y - box.y, piece.w, piece.h];
   for (const [i, id] of authors.entries()) {
-    await page.evaluate(async ([store, author]) => (await import(store)).setAuthor(author), [STORE, i]);
+    await frontAuthor(i);
     await visit(PHOTOS.find(photo => photo.name === name));
     await keep(`globe-${id}-${name.split('-').pop()}`, await png({}, piece, scale * FINE), Math.round(piece.w * scale));
   }
@@ -222,7 +249,6 @@ async function shade(name, box, scale) {
   say(`${name}-shade ${(bytes / 1024).toFixed(0)} KB`);
 }
 
-facts.front = 'gpt-6.3-astra-persistent-v3-source';
 /** How the engine frames each place, asked for every shape of the free window. */
 if (wanted('framing')) {
   const ask = (place, how) => page.evaluate(framingOf, { place, aspects: ASPECTS, ...how });

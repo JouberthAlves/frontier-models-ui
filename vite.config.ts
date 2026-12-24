@@ -1,5 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { basename } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { plateHtml } from './src/entry/plate';
@@ -92,8 +93,26 @@ const english = (): Plugin => {
   };
 };
 
+/** The folders of `public` that a browser keeps for good (vercel.json). */
+const FOLDERS = ['laps', 'scenes', 'planets', 'globe', 'covers', 'thumbs', 'still', 'audio'];
+/** Tells the page a short sum of all that is in each of them, for the addresses of its files (src/data/address.ts). Not in
+ *  development: there nothing is kept, and the files change under the page. */
+const versions = (): Plugin => ({
+  name: 'versions',
+  config(_, { command }) {
+    const sumOf = (folder: string) => {
+      const sum = createHash('sha256');
+      const files = readdirSync(join('public', folder), { recursive: true, withFileTypes: true }).filter(file => file.isFile()).map(file => join(file.parentPath, file.name));
+      for (const file of files.sort()) sum.update(file.replaceAll('\\', '/')).update(readFileSync(file));
+      return sum.digest('hex').slice(0, 8);
+    };
+    const sums = command === 'build' ? Object.fromEntries(FOLDERS.map(folder => [folder, sumOf(folder)])) : {};
+    return { define: { 'import.meta.env.VITE_FILES': JSON.stringify(sums) } };
+  }
+});
+
 export default defineConfig({
-  plugins: [inlineEntry(), react(), firstPaint(), english()],
+  plugins: [inlineEntry(), react(), firstPaint(), english(), versions()],
   build: {
     target: 'es2022',
     cssTarget: 'chrome111',

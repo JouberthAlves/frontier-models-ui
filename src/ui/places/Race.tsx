@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { promptKeys, racingArena, archive } from '../../data/archive';
-import { sceneName, scenesOf } from '../../data/scenes';
+import { sceneName, scenesIn } from '../../data/scenes';
 import { arenaTracks } from '../../data/tracks';
 import { useI18n } from '../../i18n/i18n';
 import { fractionAt, PHOTOS } from '../../lib/lap';
 import { mod } from '../../lib/math';
-import { lapFraction, seekLap, toggleLap, useLapFailed, useLapSound } from '../../state/lapSound';
+import { lapFraction, pauseLap, seekLap, toggleLap, useLapFailed, useLapSound } from '../../state/lapSound';
 import { formatRoute } from '../../state/routes';
 import { getState, setScene, useStore } from '../../state/store';
 import '../../styles/places/race.css';
@@ -37,13 +37,23 @@ export function Race({ titleRef, columnRef }: PlaceProps) {
   const run = racingArena[game];
   const { model, liveUrl, sourceUrl, prompt, audio } = run;
   const asked = promptKeys.find(key => key === prompt) ?? archive.benchmarks.racing.currentPrompt;
-  const scenes = scenesOf(run);
+  const scenes = scenesIn(other === null ? [run] : [run, racingArena[other]]);
+  // The game that came beside it does not have the scene that was on show: both go back to the lap.
+  const missing = scene !== null && !scenes.includes(scene);
+  useEffect(() => {
+    if (missing) setScene(null);
+  }, [missing]);
 
   /** Goes on by so many photos; the sound, if there is one, goes along. */
   function pass(photos: number) {
     if (scene !== null) return setScene(scenes[mod(scenes.indexOf(scene) + Math.sign(photos), scenes.length)]);
+    seekLap(fractionAt(arenaTracks[game].u, mod(stage.stop + photos, PHOTOS)));
     stage.studio?.turnRings(photos);
-    seekLap(fractionAt(arenaTracks[game].u, mod(photo + photos, PHOTOS)));
+  }
+  /** The names take the place of the button of the sound: it may not go on with nothing to stop it. */
+  function choose(open: boolean) {
+    if (open) pauseLap();
+    setChooser(open ? game : null);
   }
 
   return (
@@ -54,7 +64,7 @@ export function Race({ titleRef, columnRef }: PlaceProps) {
           {model}
         </h1>
         <p className="race__track">{arenaTracks[game].name}</p>
-        <p>{trackSize(i18n, game)}</p>
+        <p className="race__size">{trackSize(i18n, game)}</p>
         <div className="race__photo" onFocus={() => setNear(true)} onBlur={() => setNear(false)}>
           <button type="button" aria-label={scene === null ? t.race.previousPhoto : t.race.previousScene} onClick={() => pass(-1)}>
             <Icon name="back" />
@@ -70,6 +80,7 @@ export function Race({ titleRef, columnRef }: PlaceProps) {
             {audio && <Listen game={game} photo={photo} />}
           </div>
         )}
+        {!choosing && liveUrl && <p className="for-keys">{t.race.controls}</p>}
         <div className="race__links">
           {!choosing && sourceUrl && <ExternalLink className="link" href={sourceUrl}>{t.actions.code}</ExternalLink>}
           {!choosing && asked && (
@@ -77,9 +88,9 @@ export function Race({ titleRef, columnRef }: PlaceProps) {
               {t.actions.asked}
             </a>
           )}
-          <Compare key={game} arena={racingArena} open={game} other={other} onOpen={open => setChooser(open ? game : null)} />
+          <Compare key={game} arena={racingArena} open={game} other={other} onOpen={choose} />
         </div>
-        <Scenes run={run} scene={scene} />
+        <Scenes numbers={scenes} scene={scene} />
       </section>
       <Prints pass={pass} />
     </>

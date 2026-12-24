@@ -3,6 +3,7 @@ import type { Run } from '../../data/archive';
 import { useI18n } from '../../i18n/i18n';
 import { compareWith } from '../../state/store';
 import { Names } from '../orbitarium/Names';
+import { useSlide } from './useSlide';
 
 interface CompareProps {
   /** Everyone in the same arena, and who is open now. */
@@ -19,6 +20,7 @@ export function Compare({ arena, open: own, other, onOpen }: CompareProps) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const moved = useRef(false);
+  const note = useSlide(root, `${open} ${other}`);
   const show = (next: boolean) => {
     moved.current = true;
     setOpen(next);
@@ -48,7 +50,7 @@ export function Compare({ arena, open: own, other, onOpen }: CompareProps) {
 
   if (!open)
     return (
-      <div ref={root} className="compare">
+      <div ref={root} className="compare" onClickCapture={note}>
         <button type="button" className="link" onClick={() => show(true)}>
           {other === null ? t.actions.compare : t.actions.compareOther}
         </button>
@@ -60,7 +62,7 @@ export function Compare({ arena, open: own, other, onOpen }: CompareProps) {
       </div>
     );
   return (
-    <div ref={root} className="compare is-open" onKeyDown={leave} onClick={chosen}>
+    <div ref={root} className="compare is-open" onKeyDownCapture={note} onKeyDown={leave} onClickCapture={note} onClick={chosen}>
       <div className="compare__head">
         <p>{t.actions.compareWith}</p>
         <button type="button" className="link" onClick={() => show(false)}>

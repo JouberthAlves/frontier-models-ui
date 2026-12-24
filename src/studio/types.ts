@@ -28,13 +28,19 @@ export interface Slab {
 /** An old run on the table. `near`: 0 there, 1 in the hand of the visitor, and its size in px in both places. */
 export interface Print extends Slab {
   near: number;
+  /** The part of the table it is on. */
+  part: number;
   small: { w: number; h: number };
-  large: { w: number; h: number };
+  /** `picture`: how wide it is. `side`: where the ink starts if it stands beside the picture, or 0. */
+  large: { w: number; h: number; picture: number; side: number };
 }
-/** One group of old runs on the table: where its title stands and where its last row ends. */
+/** One group of old runs on the table: where its title stands and where its last row ends, the first part of the table that
+ *  it takes, and how much it is the one in the picture. */
 export interface Pile {
   title: { x: number; y: number };
   end: { x: number; y: number };
+  first: number;
+  there: number;
 }
 
 /** Sizes in px of the page. */
@@ -66,7 +72,7 @@ export type Target =
   | { kind: 'table' };
 
 /** What the page hears that is in the hand. */
-export type Piece = 'globe' | 'rings' | 'crank' | 'light' | 'planet' | 'print';
+export type Piece = 'globe' | 'rings' | 'crank' | 'drawer' | 'light' | 'planet' | 'print';
 
 /** The four parts the menu leads to. The model answers to the one in focus at the start. */
 export type Section = Extract<Place, 'racing' | 'orbitarium' | 'prompts' | 'archive'>;
@@ -102,14 +108,18 @@ export interface Frame {
   older: Print[];
   /** The one that lies over the others, or -1. */
   olderOnTop: number;
-  /** Racing and Orbitarium, and the px from one to the other where only one fits in the picture; 0 where both do. `part`:
-   *  the one in the picture, 0 to 1, in between while the table slides. */
+  /** Racing and Orbitarium. */
   piles: Pile[];
+  /** Px from one part of the table to the next where not all of the old runs are in the picture, or 0; how many parts there
+   *  are, and the one in the picture: in between while the table slides. */
   pitch: number;
+  parts: number;
   part: number;
   /** Position of the rings, 0 to 40, the photo in front and its zone. */
   lap: number;
   photo: number;
+  /** The photo they are going to: a key or a button counts from there, however fast it is pressed. */
+  stop: number;
   zone: number;
   /** Highest px of the open planet, with its rings. */
   crown: number;
@@ -171,7 +181,7 @@ export interface Studio {
   resetLight(): void;
   turnPlanet(turn: number, tilt: number): void;
   resetPlanet(): void;
-  /** Where the table has more than fits: brings a part of it, counted from the left. */
+  /** Where the table has more than fits: brings a part of it, counted from the left (`Frame.parts`). */
   slide(part: number): void;
   /** Lap fraction being heard, or null: the rings follow the sound. */
   follow(fraction: number | null): void;

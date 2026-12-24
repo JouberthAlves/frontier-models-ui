@@ -28,6 +28,7 @@ export const en: Dict = {
   },
   notice: {
     still: 'These are photos. With graphics acceleration on in the browser, the globe moves.',
+    stopped: 'The 3D stopped. Reload the page to make the globe move again.',
     reduced: 'Your system asks for less motion, so the globe does not turn by itself.',
     close: 'Close the notice'
   },

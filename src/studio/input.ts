@@ -106,5 +106,11 @@ export function createInput({ canvas, at, grab, point, click, released, open, to
   canvas.addEventListener('touchend', event => event.cancelable && event.preventDefault(), { signal, passive: false });
   canvas.addEventListener('pointerleave', () => !press && hover(null), { signal });
 
-  return { dispose: () => events.abort() };
+  return {
+    /** The place changed under the pointer: what it is over has to answer anew. */
+    forget() {
+      hovered = null;
+    },
+    dispose: () => events.abort()
+  };
 }

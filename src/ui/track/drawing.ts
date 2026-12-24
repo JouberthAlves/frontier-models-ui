@@ -10,6 +10,8 @@ import { align, boxOf, FIELD, pathOf, pointAt, shapes, type Box, type Point } fr
 const NS = 'http://www.w3.org/2000/svg';
 const MORPH = 750;
 const PHOTO_FADE = 400;
+/** ms on a circuit before the photos of the ones beside it are fetched. */
+const REST = 1200;
 /** Points of the line that the tail covers. */
 const TAIL = 20;
 /** Height of the paper over the table, as the length of its shadow in metres of the drawing. */
@@ -33,13 +35,15 @@ interface Print {
 
 interface TrackOptions {
   game: number;
+  /** Where the sheets will be: its size says which file of a photo is enough. */
+  box: HTMLElement;
   onPick: (game: number) => void;
   /** Pointer over a circuit, null when it leaves. */
   onPoint: (game: number | null) => void;
 }
 
 /** Two sheets, one over the other: the paper, painted only when the circuit changes, and what runs over it. */
-export function createTrack({ game, onPick, onPoint }: TrackOptions) {
+export function createTrack({ game, box: room, onPick, onPoint }: TrackOptions) {
   const viewBox = `0 0 ${FIELD.w} ${FIELD.h}`;
   const clipId = 'track-shape';
   const clip = svg('path');
@@ -85,6 +89,7 @@ export function createTrack({ game, onPick, onPoint }: TrackOptions) {
   let photo = 0;
   let request = 0;
   let turn = 0;
+  let timer = 0;
   const prints: Print[] = [];
   /** How far the shape is on the way from the box it left to the chosen circuit. */
   let gone = 1;
@@ -131,7 +136,9 @@ export function createTrack({ game, onPick, onPoint }: TrackOptions) {
 
   async function fill(index: number) {
     const mine = ++turn;
-    const picture = await photoOf(index);
+    const px = room.clientWidth * (window.devicePixelRatio || 1);
+    window.clearTimeout(timer);
+    const picture = await photoOf(index, px);
     // Without a photo the paper and its outline still tell the circuit.
     if (!picture || mine !== turn) return;
     const heart: Point = [left.x + left.w / 2, left.y + left.h / 2];
@@ -145,7 +152,7 @@ export function createTrack({ game, onPick, onPoint }: TrackOptions) {
       prints.splice(0, prints.indexOf(print)).forEach(older => older.image.remove());
     }, PHOTO_FADE + 20);
     // The buttons lead to the ones beside it: their photos come before the hand does.
-    if (isGenerous()) for (const by of [1, -1]) void photoOf(mod(index + by, shapes.length));
+    if (isGenerous()) timer = window.setTimeout(() => [1, -1].forEach(by => void photoOf(mod(index + by, shapes.length), px)), REST);
   }
 
   function choose(index: number) {
@@ -191,6 +198,7 @@ export function createTrack({ game, onPick, onPoint }: TrackOptions) {
     },
     dispose() {
       cancelAnimationFrame(request);
+      window.clearTimeout(timer);
       turn++;
       paper.remove();
       run.remove();

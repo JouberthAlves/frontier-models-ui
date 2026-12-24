@@ -1,3 +1,4 @@
+import { fileAt } from './address';
 import raw from './archive.json';
 
 export type Benchmark = 'racing' | 'orbitarium';
@@ -20,7 +21,7 @@ export interface Run {
   sourceUrl: string | null;
   recordUrl: string | null;
   prompt: string | null;
-  /** Fixed scenes in 640 and 1600 px (Racing, current arena). */
+  /** Fixed scenes in 640 and 1920 px (Racing, current arena). */
   scenes?: Scene[];
   /** One lap of sound was found for this run (Racing, current arena). */
   audio?: boolean;
@@ -70,7 +71,5 @@ const repoUrl = `https://github.com/${archive.repo}`;
 export const promptUrl = (benchmark: Benchmark, path: string) =>
   `${repoUrl}/blob/${archive.commit.sha}/${archive.benchmarks[benchmark].folder}/${path}`;
 
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
-
-export const sceneSrc = (runId: string, n: number, width: 640 | 1600) =>
-  `${base}/scenes/${runId}/s${n}-${width}.webp`;
+export const sceneSrc = (runId: string, n: number, width: 640 | 1920) =>
+  fileAt(`scenes/${runId}/s${n}-${width}.webp`);

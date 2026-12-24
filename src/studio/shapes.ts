@@ -36,9 +36,12 @@ function turned(corners: Corner[], segments = 96, steps = 4): BufferGeometry {
   return geometry;
 }
 
-/** The table: a floor that curves up into the backdrop, with no corner anywhere. `uv` is the way along the paper. */
+/** The table: a floor that curves up into the backdrop, with no corner anywhere. `uv` is the way along the paper. The strip
+ *  in the middle is what the opening shows; the others are for a camera that has to go far back in a small window: past the
+ *  end of the table there would be only black. */
 export function sweepGeometry(): BufferGeometry {
   const profile: { y: number; z: number; normal: [number, number]; way: number }[] = [
+    { y: FLOOR, z: SWEEP.near, normal: [1, 0], way: -SWEEP.near },
     { y: FLOOR, z: 40, normal: [1, 0], way: -40 },
     { y: FLOOR, z: -SWEEP.from, normal: [1, 0], way: SWEEP.from }
   ];
@@ -53,19 +56,23 @@ export function sweepGeometry(): BufferGeometry {
     });
   }
   const last = profile[profile.length - 1];
-  profile.push({ ...last, y: 40, way: last.way + 40 - last.y });
+  for (const y of [40, SWEEP.high]) profile.push({ ...last, y, way: last.way + y - last.y });
+  const sides = [-SWEEP.aside, -60, 60, SWEEP.aside];
   const [positions, normals, uvs, index]: number[][] = [[], [], [], []];
   profile.forEach(({ y, z, normal, way }, i) => {
-    for (const x of [-60, 60]) {
+    sides.forEach((x, k) => {
       positions.push(x, y, z);
       normals.push(0, normal[0], normal[1]);
       uvs.push(x, way);
-    }
-    if (i) index.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i, 2 * i - 1, 2 * i + 1);
+      if (!i || !k) return;
+      const at = i * sides.length + k;
+      const before = at - sides.length;
+      index.push(before - 1, before, at - 1, at - 1, before, at);
+    });
   });
   return geometryOf(positions, normals, index, uvs);
 }
-const SWEEP = { from: 7, radius: 6 };
+const SWEEP = { from: 7, radius: 6, near: 240, aside: 240, high: 160 };
 
 function geometryOf(positions: number[], normals: number[], index: number[], uvs?: number[]) {
   const geometry = new BufferGeometry();
@@ -206,7 +213,8 @@ export function drawerFrontGeometry(): BufferGeometry {
 export function trayGeometry(): BufferGeometry {
   const [positions, normals, index]: number[][] = [[], [], []];
   const wall = DRAWER.half * 0.94;
-  const back = 0.15;
+  // All the way out its corners still end inside the base, which is round.
+  const back = -0.06;
   const [floor, top] = [DRAWER.low + 0.012, DRAWER.high - 0.02];
   const r = baseRadius(DRAWER.low) - 0.03;
   const columns = 16;

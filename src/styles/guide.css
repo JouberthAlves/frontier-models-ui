@@ -21,6 +21,12 @@
 /* 44 px to press: over the words on one side, past the edge of the tag on the other. */
 .guide__tag button::after { content: ''; position: absolute; top: 50%; height: 44px; left: -17px; right: 0; translate: 0 -50%; }
 .guide__tag button:last-child::after { left: 0; right: -17px; }
+/* Under a finger each one has its own room: to go on may not be to end. */
+@media (pointer: coarse) {
+  .guide__tag button { width: 44px; }
+  .guide__tag button::after { left: 0; right: 0; }
+  .guide__tag button:last-child::after { right: 0; }
+}
 .guide__tag .icon { width: max(0.8 * var(--u), 15px); stroke-width: 2; }
 .guide__tag button:focus-visible { outline-offset: -4px; outline-width: 2px; box-shadow: none; }
 

@@ -1,11 +1,16 @@
 import type { Lang } from '../i18n/i18n';
-import { orbitArena, racingArena, type Benchmark } from './archive';
+import { archive, orbitArena, racingArena, type Benchmark, type Run } from './archive';
 
 /** Short name of a prompt: "racing-v3.4" → "V3.4", "orbitarium-v3" → "V3". */
 export function promptLabel(key: string): string {
   const version = /-(v[\d.]+)$/.exec(key)?.[1];
   return version ? version.toUpperCase() : 'Original';
 }
+
+/** The version that a run was asked with. Where the archive does not know the prompt it still says that every run without
+ *  the mark of the present one came before it (benchmarks/solar-system/README.md). */
+export const versionOf = ({ prompt, benchmark }: Run, before: (version: string) => string) =>
+  prompt ? promptLabel(prompt) : before(promptLabel(archive.benchmarks[benchmark].currentPrompt ?? ''));
 
 /** Place of the site that a marked word of a prompt leads to. */
 export type Jump = 'rivals' | 'coast' | 'night' | 'space';

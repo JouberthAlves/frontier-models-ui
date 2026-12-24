@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { archive, orbitArena, promptKeys } from '../../data/archive';
 import { useI18n } from '../../i18n/i18n';
 import { formatRoute } from '../../state/routes';
-import { BODIES, getState, setBody, useStore } from '../../state/store';
+import { BODIES, compareWith, getState, openAuthor, setBody, useStore } from '../../state/store';
 import '../../styles/places/author.css';
 import { Compare } from '../controls/Compare';
 import { ExternalLink } from '../controls/ExternalLink';
@@ -33,36 +33,39 @@ export function Author({ titleRef, columnRef }: PlaceProps) {
           {model}
         </h1>
         <p className="author__line">{other === null ? t.author.line(name) : t.author.pair(name)}</p>
-        <Turn />
-        {!choosing && liveUrl && (
-          <div className="actions">
-            <ExternalLink className="button is-strong" href={liveUrl}>
-              {t.actions.open}
-            </ExternalLink>
+        <div className="author__acts">
+          <Turn />
+          {!choosing && liveUrl && (
+            <div className="actions">
+              <ExternalLink className="button is-strong" href={liveUrl}>
+                {t.actions.open}
+              </ExternalLink>
+            </div>
+          )}
+          <div className="author__links">
+            {!choosing && sourceUrl && (
+              <ExternalLink className="link" href={sourceUrl}>
+                {t.actions.code}
+              </ExternalLink>
+            )}
+            {!choosing && asked && (
+              <a className="link" href={formatRoute({ ...getState(), place: 'prompts', prompt: asked })}>
+                {t.actions.asked}
+              </a>
+            )}
+            <Compare key={author} arena={orbitArena} open={author} other={other} onOpen={open => setChooser(open ? author : null)} />
           </div>
-        )}
-        <div className="author__links">
-          {!choosing && sourceUrl && (
-            <ExternalLink className="link" href={sourceUrl}>
-              {t.actions.code}
-            </ExternalLink>
-          )}
-          {!choosing && asked && (
-            <a className="link" href={formatRoute({ ...getState(), place: 'prompts', prompt: asked })}>
-              {t.actions.asked}
-            </a>
-          )}
-          <Compare key={author} arena={orbitArena} open={author} other={other} onOpen={open => setChooser(open ? author : null)} />
         </div>
         <Names label={t.author.bodies} className="author__bodies" items={BODIES.map(id => ({ id, name: t.author.bodyNames[id] }))} chosen={body} choose={setBody} />
       </section>
-      {other !== null && <Sides left={model} right={orbitArena[other].model} />}
+      {other !== null && <Sides left={author} right={other} title={titleRef} />}
       <PlanetHandle />
     </>
   );
 }
 
-/** Says that the planet turns, and once it was turned, how to put it back. */
+/** Says that the planet turns, and once it was turned, how to put it back. Both are always there, one of them out of sight:
+ *  the text keeps its size, and the planet does not jump in the hand. */
 function Turn() {
   const { t } = useI18n();
   const [turned, setTurned] = useState(false);
@@ -72,30 +75,52 @@ function Turn() {
     stage.studio?.resetPlanet();
     document.querySelector<HTMLElement>('.slider')?.focus({ preventScroll: true });
   };
-  if (!turned) return <p className="author__turn">{t.author.drag}</p>;
   return (
-    <button type="button" className="link author__turn" onClick={reset}>
-      {t.author.reset}
-    </button>
+    <div className={`author__turn ${turned ? 'is-turned' : ''}`}>
+      <p>{t.author.drag}</p>
+      <button type="button" className="link" onClick={reset}>
+        {t.author.reset}
+      </button>
+    </div>
   );
 }
 
-/** px between the names and the globe, and the least from the top of the page: there is the line of the menu. */
+/** px between the names and the globe, from the top of the page, where the line of the menu is, and to its right edge. */
 const OVER = 10;
 const TOP = 54;
+const EDGE = 12;
 
-/** The names of the two halves, over the globe, one to each side of the rib. */
-function Sides({ left, right }: { left: string; right: string }) {
+/** The names of the two halves, over the globe, one to each side of the rib. Each one leaves its author alone there. */
+function Sides({ left, right, title }: { left: number; right: number; title: RefObject<HTMLHeadingElement | null> }) {
+  const { t } = useI18n();
   const names = useRef<HTMLDivElement>(null);
   useFrame(({ globe, crown }) => {
-    if (!names.current) return;
-    const { offsetWidth, offsetHeight, style } = names.current;
-    style.transform = `translate(${globe.x - offsetWidth / 2}px, ${Math.max(TOP, crown - OVER - offsetHeight)}px)`;
+    const [first, last] = names.current?.querySelectorAll('button') ?? [];
+    if (!names.current || !first || !last) return;
+    const [letters, half] = [first.lastElementChild as HTMLElement, names.current.offsetWidth / 2];
+    // Their gap follows the rib, up to where the second name would leave the page.
+    const over = last.offsetLeft + last.offsetWidth - half;
+    const x = Math.min(globe.x, window.innerWidth - EDGE - over);
+    const y = Math.max(TOP, crown - OVER - letters.offsetHeight) - (first.offsetHeight - letters.offsetHeight) / 2;
+    names.current.style.transform = `translate(${x - half}px, ${y}px)`;
   });
+  const alone = (author: number) => {
+    const { body } = getState();
+    if (author === left) compareWith(null);
+    else {
+      openAuthor(author);
+      setBody(body);
+    }
+    title.current?.focus({ preventScroll: true });
+  };
   return (
     <div ref={names} className="sides">
-      <span className="appear">{left}</span>
-      <span className="appear">{right}</span>
+      {[left, right].map(author => (
+        <button key={author} type="button" className="link appear" onClick={() => alone(author)}>
+          <span className="hidden">{t.author.alone} </span>
+          <span>{orbitArena[author].model}</span>
+        </button>
+      ))}
     </div>
   );
 }

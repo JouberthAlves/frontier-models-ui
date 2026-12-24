@@ -48,8 +48,21 @@ async function readLight(): Promise<Painter | null> {
     }
   return createPainter({ size, data, eye: taken.light.eye as Vec, lamp: taken.light.lamp as Vec });
 }
-let light: Promise<Painter | null> | null = null;
-export const loadPainter = () => (light ??= readLight());
+/** What is read once and kept. A file that did not come is asked for again by the next one who wants it: the connection may
+ *  be back. */
+function keep<K, T>(known: Map<K, Promise<T | null>>, key: K, read: () => Promise<T | null>): Promise<T | null> {
+  const one =
+    known.get(key) ??
+    read().then(made => {
+      if (!made) known.delete(key);
+      return made;
+    });
+  known.delete(key);
+  known.set(key, one);
+  return one;
+}
+const light = new Map<string, Promise<Painter | null>>();
+export const loadPainter = () => keep(light, 'light', readLight);
 
 /** Less flat than a px: drawn as a perfect ball. */
 const ROUND = 0.985;
@@ -98,19 +111,12 @@ async function readFilm(author: number): Promise<Film | null> {
 const KEPT = 4;
 const skins = new Map<string, Promise<Skin | null>>();
 export function loadSkin(author: number, body: Body): Promise<Skin | null> {
-  const key = `${author} ${body}`;
-  const skin = skins.get(key) ?? readSkin(author, body);
-  skins.delete(key);
-  skins.set(key, skin);
+  const skin = keep(skins, `${author} ${body}`, () => readSkin(author, body));
   for (const old of skins.keys()) if (skins.size > KEPT) skins.delete(old);
   return skin;
 }
 const films = new Map<number, Promise<Film | null>>();
-export function loadFilm(author: number): Promise<Film | null> {
-  const film = films.get(author) ?? readFilm(author);
-  films.set(author, film);
-  return film;
-}
+export const loadFilm = (author: number) => keep(films, author, () => readFilm(author));
 
 /** Everything a planet needs to be drawn at once. */
 export const readyPlanet = ({ author, other, body }: { author: number; other: number | null; body: Body }) =>

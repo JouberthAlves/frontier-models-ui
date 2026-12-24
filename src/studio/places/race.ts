@@ -12,15 +12,12 @@ import { CREAM, photoFrame, writePhoto } from '../rings';
 import { windowOf } from '../shots';
 import type { Layout, Rect } from '../types';
 import type { PlaceMaker } from './place';
-import { spotsIn, type Spot } from './spots';
+import { MARGIN, spotsIn, TALL, TILT, type Spot } from './spots';
 
 /** How close to the lens the prints are held, as a share of the way to the model. */
 const DEPTH = 0.46;
-/** Cream around the picture and bend of the paper. */
-const MARGIN = 0.015;
+/** Bend of the paper, in radians. */
 const BEND = 0.055;
-/** They are not held square to the lens: a little to the lamp, and with the top away. */
-const TILT = { side: -3.2 * RAD, back: -2 * RAD };
 /** Air between two prints of the pile, over the width of one, and how much higher one that is moved goes. */
 const AIR = 0.007;
 const RISE = 0.022;
@@ -51,7 +48,10 @@ export const race: PlaceMaker = kit => {
   /** 1: the other game stands beside the open one. */
   const pair = kit.spring(0, 5);
   const grip = kit.spring(0, 12);
-  let other = 0;
+  let [own, other] = [kit.view.game, 0];
+  /** On the way: the photo that left its ring, or goes back to it. The rings may still be turning, and another game may
+   *  be chosen already: the print has its own place all the same. */
+  let seat: { game: number; photo: number } | null = null;
   /** The free window. It goes with the text of this place without a blow, and stays as it was on the way out: a print
    *  that leaves does not answer to the text of the next place. */
   const free = { x: kit.spring(0, 9), y: kit.spring(0, 9), w: kit.spring(0, 9), h: kit.spring(0, 9) };
@@ -71,11 +71,12 @@ export const race: PlaceMaker = kit => {
   let since = 1;
   let timer = 0;
 
-  const games = () => [kit.view.game, other];
+  const games = () => [own, other];
+  const seatOf = (k: number) => ({ game: k ? other : (seat?.game ?? own), photo: seat?.photo ?? mod(Math.round(kit.pose.lap), PHOTOS) });
   const active = () => (kit.view.other === null ? [0] : [0, 1]);
   const pictureOf = (k: number, { photo, scene } = shown): Picture => (scene === null ? { game: games()[k], photo } : { game: games()[k], scene });
-  /** The photo the lap is on or going to. While it is far, the one it is passing. */
-  const lapPhoto = () => mod(Math.round(Math.abs(rig.lap.target - rig.lap.x) < 1.2 ? rig.lap.target : rig.lap.x), PHOTOS);
+  /** The photo the lap is on or going to. While it is far, the one it is passing, unless the prints are on their way too. */
+  const lapPhoto = () => mod(Math.round(seat || Math.abs(rig.lap.target - rig.lap.x) < 1.2 ? rig.lap.target : rig.lap.x), PHOTOS);
 
   const density = () => Math.max(window.devicePixelRatio, 1.5);
   function fill(k: number) {
@@ -120,7 +121,8 @@ export const race: PlaceMaker = kit => {
     const depth = camera.distance * DEPTH;
     const unit = depth / camera.focal;
     deck.size(spot.w * density());
-    writePhoto(pose, games()[k], Math.round(pose.lap), from);
+    const { game, photo } = seatOf(k);
+    writePhoto(pose, game, photo, from);
     from.middle.addScaledVector(from.out, PRINT.thickness);
     turned.setFromRotationMatrix(basis.makeBasis(camera.right, camera.up, camera.back));
     turned.multiply(tilt.setFromAxisAngle(Y, TILT.side)).multiply(tilt.setFromAxisAngle(X, TILT.back));
@@ -130,6 +132,7 @@ export const race: PlaceMaker = kit => {
     // The pile opens only when it is in the hand: on its way there is one print.
     const open = part(come, 0.7, 1);
     const out = page.width - spot.x + spot.w * 0.56;
+    if (!held) deck.fill();
     for (const { one, rank, there: shows } of deck.seen()) {
       const { paper, on, lies: [angle, dx, dy] } = one;
       const { mesh, uniforms, plate } = paper;
@@ -139,7 +142,7 @@ export const race: PlaceMaker = kit => {
       at.addScaledVector(aside, away * out * unit).addScaledVector(normal, spot.w * unit * (RISE * clamp01(away * 5) - rank * AIR * open));
       const small = 1 - 0.03 * clamp01(rank) * (1 - open) - 0.04 * (1 - shows);
       const wide = mix(from.width, spot.w * unit, come) * small;
-      const tall = mix(from.height, spot.w * unit * (9 / 16 + 2 * MARGIN * (7 / 16)), come) * small;
+      const tall = mix(from.height, spot.w * unit * TALL, come) * small;
       paper.size(wide, tall, mix(CREAM * from.height, spot.w * unit * MARGIN, come));
       mesh.position.copy(from.middle).lerp(at, come);
       if (open < 1) mesh.position.addScaledVector(normal, -0.004 * rank * (1 - open));
@@ -147,7 +150,7 @@ export const race: PlaceMaker = kit => {
       mesh.visible = true;
       uniforms.uBend.value = BEND * come;
       uniforms.uNear.value = come;
-      uniforms.uRingOf.value = come < 0.5 ? games()[k] : -1;
+      uniforms.uRingOf.value = come < 0.5 ? game : -1;
       uniforms.uGrip.value = rank < 0.5 ? grip.x * 0.6 : 0;
       // Past the open print the other one would come up out of the dark.
       plate.strength = come * shows * Math.abs(1 - 2 * pair.x) ** 3;
@@ -179,6 +182,8 @@ export const race: PlaceMaker = kit => {
     update(view, before) {
       const { width, height } = kit.layout;
       measure(kit.layout, !before || width !== page.width || height !== page.height);
+      const same = own === view.game;
+      own = view.game;
       if (view.other !== null && view.other !== other) {
         other = view.other;
         if (pair.x > 0.01) decks[1].send(decks[1].bring(pictureOf(1)), 1);
@@ -187,19 +192,25 @@ export const race: PlaceMaker = kit => {
       pair.target = view.other === null ? 0 : 1;
       if (!before) {
         shown = { photo: mod(Math.round(rig.lap.target), PHOTOS), scene: view.scene };
+        seat = { game: own, photo: shown.photo };
         fill(0);
         if (!kit.amount('race')) pair.x = pair.target;
         expect();
-      } else if (before.game !== view.game) decks[0].send(decks[0].bring(pictureOf(0)), 1);
+      } else if (!same) {
+        shown = { photo: lapPhoto(), scene: view.scene };
+        decks[0].send(decks[0].bring(pictureOf(0)), 1);
+      }
     },
     // A scene has no place on the ring: on its way back the print shows the photo that belongs there.
     leave() {
       held = false;
       window.clearTimeout(timer);
       grip.target = 0;
-      if (shown.scene === null) return;
-      shown = { photo: lapPhoto(), scene: null };
-      for (const k of [0, 1]) decks[k].change(pictureOf(k));
+      seat ??= { game: own, photo: shown.scene === null ? shown.photo : lapPhoto() };
+      if (own === seat.game && shown.scene === null && shown.photo === seat.photo) return;
+      own = seat.game;
+      shown = { photo: seat.photo, scene: null };
+      for (const k of pair.x > 0 ? [0, 1] : [0]) decks[k].change(pictureOf(k));
     },
     step(dt) {
       since += dt;
@@ -214,9 +225,11 @@ export const race: PlaceMaker = kit => {
     },
     pose(pose, amount) {
       if (!amount) return;
-      const inFront = mod(Math.round(pose.lap), PHOTOS);
-      pose.rings[kit.view.game].gone = inFront;
-      if (pair.x > 0) pose.rings[other].gone = inFront;
+      if (amount === 1 && kit.view.place === 'race') seat = null;
+      for (const k of pair.x > 0 ? [0, 1] : [0]) {
+        const { game, photo } = seatOf(k);
+        pose.rings[game].gone = photo;
+      }
     },
     arrange(amount) {
       const come = part(amount, 0.04, 1);

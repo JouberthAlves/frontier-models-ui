@@ -1,31 +1,29 @@
 import { Matrix3, Matrix4, Quaternion, Vector3 } from 'three';
 import { orbitArena } from '../../data/archive';
-import { largeMapSrc, mapSrc, wantsLarge } from '../../data/assets';
-import { poseOf } from '../../data/poses';
+import { largeMapSrc, mapSrc, REST, wantsLarge } from '../../data/assets';
+import { bodiesOf, poseOf, tiltsOf } from '../../data/poses';
+import { isGenerous } from '../../lib/connection';
 import { clamp, clamp01, mix, mod, RAD, smooth, type Spring } from '../../lib/math';
 import { part, sweepAngle } from '../pose';
-import { box, mixShots, type Subject } from '../shots';
+import { box } from '../shots';
 import type { Frame, View } from '../types';
-import { closeup, type Closeup } from './frame';
+import { BALL, closeup, swept, type Closeup } from './frame';
+import { createGlide } from './glide';
 import { createLargeMaps } from './largeMaps';
 import { leads } from './leads';
 import { OPEN } from './orbitarium';
 import type { PlaceMaker } from './place';
 import { createPlanet, mixShapes, seat, shapeOf, standing, VIEW, type Print } from './planet';
 import { createSaturn } from './saturn';
+import { namesOver } from './spots';
 
-/** The planet alone, and with its rings: the camera steps back for them. */
-const view = (box: Subject, radius: number, reach: Closeup['reach']): Closeup => ({
-  beside: { ...VIEW, target: [0, 0, 0], wide: box, tall: box },
-  over: { el: VIEW.el, top: new Vector3(0, 1.02, 0), radius },
-  reach
-});
-const SHOT = { ball: view(box(2.95, 2.85, 0.52, 0.47), 1, [1.02, 1.02]), rings: view(box(5.4, 3.6, 0.5, 0.42), 2.45, [2.45, 1.7]) };
-/** px over the globe for the names of two authors. */
-const NAMES = 34;
-/** How high the globe jumps while the axis leaves it, and how far the hand may tilt it. */
+/** The planet alone, and with rings that may lean any way: the camera steps back for them. */
+const LYING = box(2.95, 2.85, 0.52, 0.47);
+const BARE: Closeup = { beside: { ...VIEW, target: [0, 0, 0], wide: LYING, tall: LYING }, over: { el: VIEW.el, top: new Vector3(0, 1.02, 0) }, subject: BALL };
+/** The largest rings of any author, and a little more. */
+const RINGED: Closeup = { ...BARE, subject: swept(2.43), ringed: true };
+/** How high the globe jumps while the axis leaves it. */
 const HOP = 0.16;
-const TILT = 65 * RAD;
 /** Speeds of the springs: in the hand, let go, and sent by a key. */
 const [HELD, LOOSE, SENT] = [15, 4.2, 6];
 /** Seconds a rib takes to cross the globe. */
@@ -62,7 +60,6 @@ export const author: PlaceMaker = kit => {
   /** 1: a rib stands in the middle, with a second author to its right. */
   const divide = kit.spring(0, 6.5);
   const rings = kit.spring(0, 6);
-  const wide = kit.spring(0, 4);
   /** Whose rings are out, or coming. */
   let ringed: Print | null = null;
   /** Maps on the GPU. */
@@ -72,6 +69,14 @@ export const author: PlaceMaker = kit => {
   const [form, nowForm, wasForm, ball] = [new Matrix3(), new Matrix3(), new Matrix3(), new Matrix3()];
   const middle = new Vector3();
   const [lean, inverse] = [new Matrix4(), new Matrix4()];
+
+  /** The names of two authors need their room as soon as they are there, the rings once they come. */
+  const glide = createGlide(
+    kit,
+    layout => closeup(now?.body === 'saturn' ? RINGED : BARE, layout, OPEN, kit.view.other === null ? 0 : namesOver(layout)),
+    () => `${now?.body === 'saturn'} ${kit.view.other === null}`
+  );
+  let later = 0;
 
   const src = (print: Print, side: 'left' | 'right') => mapSrc(orbitArena[print[side] ?? print.left].id, print.body);
   const largeSrc = (print: Print, side: 'left' | 'right') => largeMapSrc(orbitArena[print[side] ?? print.left].id, print.body);
@@ -103,14 +108,16 @@ export const author: PlaceMaker = kit => {
   }
 
   function lay(print: Print) {
-    if (same(now, print) || same(next, print)) return;
+    // One that was compared before and closed is still there, behind the rib that went away.
+    if (same(next, print) || (same(now, print) && divide.target === (print.right === null ? 0 : 1))) return;
     if (!now) {
       now = print;
       for (const spring of [hand.turn, hand.tilt]) spring.x = spring.target = spring.v = 0;
       divide.x = divide.target = print.right === null ? 0 : 1;
       // The visitor came straight here: nothing to uncover.
       if (kit.amount('author') === 1) opened = 1;
-    } else if (now.body === print.body && now.left === print.left && changed === 1 && (now.right === null || print.right === null || divide.target === 0)) {
+    } else if (now.body === print.body && now.left === print.left && changed === 1 && (print.right === null || now.right === null || now.right === print.right || divide.x < 0.01)) {
+      // The half of a third author comes over the one that is there, not in its place.
       if (print.right !== null) now = print;
       divide.target = print.right === null ? 0 : 1;
     } else if (changed < 1) next = print;
@@ -125,6 +132,7 @@ export const author: PlaceMaker = kit => {
     const kept = was.body === print.body;
     [before, hand] = [hand, before];
     for (const key of ['turn', 'tilt'] as const) Object.assign(hand[key], kept ? before[key] : { x: 0, v: 0, target: 0 }, { speed: SENT });
+    move(0, 0);
     divide.target = print.right === null ? 0 : 1;
     if (kit.reduced()) was = null;
     else changed = 0;
@@ -153,11 +161,21 @@ export const author: PlaceMaker = kit => {
     now = was = next = coming = ringed = null;
     opened = 0;
     changed = 1;
-    divide.x = divide.target = rings.x = rings.target = wide.x = wide.target = 0;
+    divide.x = divide.target = rings.x = rings.target = 0;
     model.globe.matrixAutoUpdate = true;
     light.uBallIn.value.identity();
     light.uVeilAt.value.w = 0;
     tidy([]);
+  }
+
+  /** The other planets of whoever is open, once this one is there and at rest: the next one comes with the click. */
+  function expect() {
+    window.clearTimeout(later);
+    later = window.setTimeout(() => {
+      const { place, author, other } = kit.view;
+      if (place !== 'author' || opened < 1 || changed < 1 || !isGenerous()) return;
+      for (const who of [author, other]) if (who !== null) for (const body of bodiesOf(orbitArena[who].id)) kit.pictures.expect(mapSrc(orbitArena[who].id, body));
+    }, REST * 4);
   }
 
   /** How much of the globe the first rib uncovered: never ahead of the journey, so that nothing is left on the way out. */
@@ -176,23 +194,29 @@ export const author: PlaceMaker = kit => {
   }
 
   /* ---------- the hand ---------- */
+  /** The hand turns and tilts from where the planet is going, so it never has to come back from past a limit. Rings that turn
+   *  bring their limit along. */
+  function move(turn: number, tilt: number) {
+    hand.turn.target += turn;
+    if (now) hand.tilt.target = clamp(hand.tilt.target + tilt, ...tiltsOf(orbitArena[now.left].id, now.body, hand.turn.target));
+  }
   function push(degrees: number, up: number) {
     hand.turn.speed = hand.tilt.speed = SENT;
-    hand.turn.target += degrees * RAD;
-    hand.tilt.target = clamp(hand.tilt.target + up * RAD, -TILT, TILT);
+    move(degrees * RAD, up * RAD);
   }
 
   return {
     on: 'orbitarium',
     root: planet.root,
-    shot(layout) {
-      const [near, far] = [SHOT.ball, SHOT.rings].map(view => mixShots(closeup(view, layout, OPEN), closeup(view, layout, OPEN, NAMES), divide.x));
-      return mixShots(near, far, wide.x);
-    },
+    shot: glide.shot,
     prepare: async () => {
       if (kit.view.place === 'author') await request();
     },
     update: () => void request(),
+    leave() {
+      glide.forget();
+      window.clearTimeout(later);
+    },
     step(dt, amount) {
       const open = kit.view.place === 'author';
       if (now && open && opened < 1 && amount > 0.12) opened = kit.reduced() ? 1 : clamp01(opened + dt / CROSSING);
@@ -214,8 +238,8 @@ export const author: PlaceMaker = kit => {
         void saturn.choose(now.left, now.right);
       }
       rings.target = open && half && ringed && ringed === now ? 1 : 0;
-      wide.target = now?.body === 'saturn' ? 1 : 0;
-      return (opened < 1 && open && now !== null) || changed < 1;
+      const going = open && glide.step();
+      return going || (opened < 1 && open && now !== null) || changed < 1;
     },
     pose(pose, amount) {
       const off = part(amount, 0, 0.55);
@@ -277,20 +301,20 @@ export const author: PlaceMaker = kit => {
     grab(target, x0, y0) {
       if (target.kind !== 'planet') return null;
       const { turn, tilt } = hand;
-      const start = [turn.x, tilt.x];
-      turn.speed = tilt.speed = HELD;
+      let [x, y] = [x0, y0];
+      for (const spring of [turn, tilt]) Object.assign(spring, { target: spring.x, speed: HELD });
       return {
         piece: 'planet',
-        move(x, y) {
+        move(toX, toY) {
           const unit = kit.camera.distance / kit.camera.focal;
-          turn.target = start[0] + (x - x0) * unit;
-          tilt.target = clamp(start[1] + (y - y0) * unit, -TILT, TILT);
+          move((toX - x) * unit, (toY - y) * unit);
+          [x, y] = [toX, toY];
         },
         drop() {
           turn.speed = tilt.speed = LOOSE;
           if (kit.reduced()) return;
-          turn.target = turn.x + (2 * turn.v) / LOOSE;
-          tilt.target = clamp(tilt.x + (2 * tilt.v) / LOOSE, -TILT, TILT);
+          for (const spring of [turn, tilt]) spring.target = spring.x;
+          move((2 * turn.v) / LOOSE, (2 * tilt.v) / LOOSE);
         }
       };
     },
@@ -304,12 +328,14 @@ export const author: PlaceMaker = kit => {
     },
     write(frame, amount) {
       if (!amount) close();
-      else if (wantsLarge(2 * frame.globe.r * Math.min(window.devicePixelRatio, 2))) large.settle(wantLarge);
+      else expect();
+      if (amount && wantsLarge(2 * frame.globe.r * Math.min(window.devicePixelRatio, 2))) large.settle(wantLarge);
       frame.crown = crown(frame.globe);
       frame.spin.turn = Math.round(mod(hand.turn.x / RAD + 180, 360) - 180);
       frame.spin.tilt = Math.round(hand.tilt.x / RAD);
     },
     dispose() {
+      window.clearTimeout(later);
       planet.dispose();
       saturn.dispose();
       large.dispose();

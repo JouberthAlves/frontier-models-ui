@@ -5,7 +5,7 @@
 //
 //   public/laps/<runId>/<0-39>.webp        the photos of the lap, 1920 wide
 //   public/laps/<runId>-{2400,1200,720}.webp   the same 40 in one sheet, 5 x 8, laid out as in scripts/sync.mjs
-//   public/covers/<runId>.webp             the picture inside the drawing of the circuit, 2560 wide
+//   public/covers/<runId>{,-1280}.webp     the picture inside the drawing of the circuit, 2560 and 1280 wide
 //
 // scripts/sync.mjs leaves the photos of a run alone when it has a file in this folder.
 
@@ -58,10 +58,9 @@ if (args.sheet) await sheet(lapStops(runId).map((_, i) => join(PUBLIC, 'laps', r
 if (args.cover) {
   mkdirSync(join(PUBLIC, 'covers'), { recursive: true });
   const out = join(PUBLIC, 'covers', `${runId}.webp`);
-  const { width, height } = await sharp(resolve(args.cover))
-    .flatten({ background: '#000' })
-    .resize({ width: 2560, kernel: 'lanczos3', withoutEnlargement: true })
-    .webp({ quality: 86, effort: 6 })
-    .toFile(out);
+  const cover = async (width, quality, file) =>
+    sharp(resolve(args.cover)).flatten({ background: '#000' }).resize({ width, kernel: 'lanczos3', withoutEnlargement: true }).webp({ quality, effort: 6 }).toFile(file);
+  const { width, height } = await cover(2560, 86, out);
+  await cover(1280, 82, out.replace('.webp', '-1280.webp'));
   console.log(`${runId}: cover ${width}x${height}, ${Math.round(statSync(out).size / 1000)} KB`);
 }

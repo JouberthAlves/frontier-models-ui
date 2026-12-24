@@ -10,7 +10,9 @@ export const NIGHT_SCENE = 13;
 /** The archived map of this game came out as plain haze: no track to be seen in it. */
 const BLANK: Record<string, number> = { 'gpt-6.2-sol-v3.5': 12 };
 /** The fixed scenes a game has to show. */
-export const scenesOf = ({ id, scenes = [] }: Run): number[] => scenes.map(({ n }) => n).filter(n => n !== BLANK[id]);
+const scenesOf = ({ id, scenes = [] }: Run): number[] => scenes.map(({ n }) => n).filter(n => n !== BLANK[id]);
+/** The ones that all of these games have: of two that stand side by side, none may be missing. */
+export const scenesIn = ([first, ...others]: Run[]): number[] => scenesOf(first).filter(n => others.every(run => scenesOf(run).includes(n)));
 
 /** Each name has to be true of the photo of every game: the prompt asked for "bridge or tunnel", and all of them built a bridge. */
 const NAMES: Record<Lang, string[]> = {

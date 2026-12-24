@@ -30,6 +30,7 @@ export const pt = {
   },
   notice: {
     still: 'Estas são fotos. Com a aceleração gráfica do navegador ligada, a maquete se mexe.',
+    stopped: 'O 3D parou. Recarregue a página para a maquete voltar a se mexer.',
     reduced: 'O seu sistema pede menos movimento, então a maquete não gira sozinha.',
     close: 'Fechar o aviso'
   },

@@ -34,6 +34,8 @@ a { color: inherit; }
 .is-dragging, .is-dragging .studio { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 
 @keyframes appear { from { opacity: 0; } }
+/* The copy of a text that goes (ui/Leaving.tsx). */
+.ui :is(.is-leaving, .is-leaving *) { animation: none !important; pointer-events: none; }
 /* Nothing plays under the entry: the fades start when the page arrives. */
 .ui:not(.is-waiting) .appear { animation: appear 0.4s 0.1s both; }
 /* The camera is still on its way: the text comes in as it stops. */
@@ -44,8 +46,18 @@ a { color: inherit; }
 
 .button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 46px; padding: 0 18px; border-radius: 6px; background: var(--cream); font-size: 17px; font-weight: 650; font-stretch: 84%; line-height: 1; text-decoration: none; }
 .button.is-strong { background: var(--ink); color: var(--cream); }
-.button.is-square { padding: 0; }
 .button:active { translate: 0 1px; }
+
+/* With the colours of the system the ones of the page are gone, and with them what is said by a cream tag or by a shadow:
+   the choice that is on, and where the keyboard is. */
+@media (forced-colors: active) {
+  :is(.menu__tag, .names__tag, .zones__tag, .tag, .notice::before, .guide__tag) { border: 1px solid CanvasText; }
+  .button { border: 1px solid ButtonText; }
+  .ledges .ledge[aria-pressed='true'] span { background: Highlight; color: HighlightText; forced-color-adjust: none; }
+  .language button span { border-color: Canvas; }
+  .language button[aria-pressed='true'] span { border-color: Highlight; }
+  .crank:focus-visible .tag, .ledge:focus-visible span { outline: 3px solid Highlight; outline-offset: 2px; }
+}
 
 /* The project list for readers without JavaScript. React replaces it. */
 .readable { position: fixed; inset: 0; overflow: auto; padding: 32px max(20px, 6vw); }

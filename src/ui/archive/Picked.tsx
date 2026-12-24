@@ -1,5 +1,5 @@
 import type { Run } from '../../data/archive';
-import { promptLabel } from '../../data/prompts';
+import { versionOf } from '../../data/prompts';
 import { useI18n } from '../../i18n/i18n';
 import { pickOlder } from '../../state/store';
 import { ExternalLink } from '../controls/ExternalLink';
@@ -7,11 +7,11 @@ import { ExternalLink } from '../controls/ExternalLink';
 /** What is written under the picture of the print in the hand: what it is, and where it leads. */
 export function Picked({ run }: { run: Run }) {
   const { t } = useI18n();
-  const { benchmark, model, prompt, liveUrl, sourceUrl, recordUrl } = run;
+  const { benchmark, model, liveUrl, sourceUrl, recordUrl } = run;
   return (
     <div className="picked__ink">
       <h3 aria-live="polite">
-        {model} {prompt && <span>{promptLabel(prompt)}</span>}
+        {model} <span>{versionOf(run, t.archive.before)}</span>
       </h3>
       <div className="picked__ways">
         {liveUrl && <ExternalLink className="button is-strong" href={liveUrl}>{benchmark === 'racing' ? t.race.play : t.actions.open}</ExternalLink>}

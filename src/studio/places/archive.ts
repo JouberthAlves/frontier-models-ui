@@ -8,17 +8,18 @@ import { hitPaper } from '../pick';
 import { part } from '../pose';
 import { writeSlab } from '../report';
 import { focalOf, standOf, windowOf, type Shot } from '../shots';
-import type { Layout, Rect } from '../types';
+import type { Layout } from '../types';
 import { leads } from './leads';
 import type { PlaceMaker } from './place';
-import { ASTRAY, GROUPS, layTable, MARGIN, scatter, SHAPES, TURN, type Deal } from './table';
+import { ASTRAY, GROUPS, headOf, layTable, MARGIN, scatter, SHAPES, TURN, type Deal, type Held } from './table';
 
 /** How high over the table a paper is, in units of the studio: at rest, for it is never quite flat, under the pointer, moved by the hand, and picked. */
 const HIGH = { rest: 0.034, over: 0.15, moved: 0.22, picked: 0.62 };
 /** How soft their shadow gets with the height: prints of this size show the whole window, not only the lamp. */
 const SOFT = 5;
-/** The light on what lies flat, and its paper: whiter than the margin of a photo in the hand. */
-const BRIGHT = 1.36;
+/** The light on what lies flat and, for the same cream, on what is in the hand; and its paper: whiter than the margin of a
+ *  photo of a lap. */
+const BRIGHT = { flat: 1.36, hand: 1.16 };
 const WHITE = 1.15;
 /** From where they are dealt, to the right of their place. */
 const FAR = 4.5;
@@ -30,7 +31,6 @@ export const archive: PlaceMaker = kit => {
     olderRuns.flatMap((run, index) => (run.benchmark === benchmark ? [{ run, index, group }] : [])).map(({ run, index }, n) => {
       const paper = kit.paper();
       paper.uniforms.uGloss.value = 0.7;
-      paper.uniforms.uBright.value = BRIGHT;
       paper.uniforms.uCream.value.multiplyScalar(WHITE);
       root.add(paper.mesh);
       return { run, index, group, n, paper, over: kit.spring(0, 11), picked: kit.spring(0, 6), x: kit.spring(0, 6), z: kit.spring(0, 6), moved: kit.spring(0, 11) };
@@ -38,13 +38,13 @@ export const archive: PlaceMaker = kit => {
   );
   type Print = (typeof prints)[number];
   const byIndex = new Map(prints.map(print => [print.index, print]));
-  /** The group in the picture, where they do not fit together: 0 to 1 and in between while the table slides. */
+  /** The part of the table in the picture, where not all of it fits: in between while the table slides. */
   const slide = kit.spring(0, 7);
 
   // Measured on the page while this is the place; on the way out they leave from where they were.
-  let deal: Deal = { groups: [], pitch: 0 };
-  let held: Rect[] = [];
-  let bare: Rect = { x: 0, y: 0, w: 1, h: 1 };
+  let deal: Deal = { groups: [], pitch: 0, parts: 1 };
+  let held: Held[] = [];
+  let bare: Held = { x: 0, y: 0, w: 1, h: 1, picture: 0, side: 0 };
   /** px of the page over the foot of the model, and px per unit of the studio on the table. */
   let foot = { x: 0, y: 0, scale: 75 };
   let page = { width: 1, height: 1 };
@@ -54,7 +54,7 @@ export const archive: PlaceMaker = kit => {
     page = { width, height };
     const laid = layTable(layout, windowOf(layout), { focal: focalOf(height), floor: FLOOR, reach: RINGS_OUTER });
     ({ deal, held, bare, foot } = laid);
-    if (!deal.pitch) slide.target = 0;
+    slide.target = Math.min(slide.target, deal.parts - 1);
   }
 
   const shot = (): Shot => ({ az: 0, el: Math.PI / 2, target: new Vector3(0, FLOOR, 0), x: foot.x - slide.x * deal.pitch, y: foot.y, scale: foot.scale });
@@ -111,10 +111,10 @@ export const archive: PlaceMaker = kit => {
       }
     };
   }
-  /** Where the groups lie side by side, the hand on a paper takes the whole table along. */
+  /** Where the table goes on past the window, the hand on a paper takes all of it along. */
   function push(x0: number): Grip {
     const start = slide.x;
-    const last = GROUPS.length - 1;
+    const last = deal.parts - 1;
     slide.speed = 16;
     return {
       piece: 'print',
@@ -134,6 +134,8 @@ export const archive: PlaceMaker = kit => {
     root,
     shot,
     async prepare() {
+      // Only pointed at: the files may come, but on the GPU they are as heavy as all the rest.
+      if (kit.view.place !== 'archive') return olderRuns.forEach(run => run.thumb && kit.pictures.expect(thumbSrc(run.id)));
       await Promise.all(
         prints.map(({ run, paper }) => run.thumb && kit.pictures.load(thumbSrc(run.id), texture => {
           paper.picture(texture);
@@ -152,8 +154,8 @@ export const archive: PlaceMaker = kit => {
     leave() {
       for (const { over } of prints) over.target = 0;
     },
-    slide(group) {
-      if (deal.pitch) slide.target = clamp(group, 0, GROUPS.length - 1);
+    slide(part) {
+      slide.target = clamp(part, 0, deal.parts - 1);
     },
     // They are dealt on the table while the camera goes up.
     arrange(amount) {
@@ -182,14 +184,19 @@ export const archive: PlaceMaker = kit => {
         const large = depth / stand.focal;
         const grown = (from: number, to: number) => from * small * ((to * large) / (from * small)) ** near;
         const [w, h] = [grown(spot.w, hand.w), grown(spot.h, hand.h)];
-        const m = w * MARGIN;
-        paper.size(w, h, [m, m, m, h - m - (w - 2 * m) / SHAPES[benchmark]]);
+        // The ink stands under the picture or, in a low window, beside it.
+        const picture = run.thumb ? grown(spot.w * (1 - 2 * MARGIN), hand.picture) : w;
+        const m = run.thumb ? grown(spot.w * MARGIN, hand.side ? (hand.side - hand.picture) / 2 : hand.w * MARGIN) : 0;
+        paper.size(w, h, [m, m, w - m - picture, h - m - picture / SHAPES[benchmark]]);
         const turn = mix(scatter(index, 1) * TURN.table, scatter(index, 4) * TURN.hand, near) - 9 * (1 - down);
         paper.mesh.quaternion.copy(lying.copy(flat));
         paper.mesh.rotateZ(turn * RAD);
         // The sides curl up a little.
         paper.uniforms.uBend.value = -(0.09 + 0.05 * scatter(index, 2)) * mix(1, 0.6, near);
         paper.plate.strength = down;
+        // In the hand it is over everything: the model throws no shadow on it.
+        paper.uniforms.uNear.value = near;
+        paper.uniforms.uBright.value = mix(BRIGHT.flat, BRIGHT.hand, near);
       });
     },
     pick(eye, ray, offer) {
@@ -209,8 +216,9 @@ export const archive: PlaceMaker = kit => {
     },
     grab(target, x, y) {
       // Among the papers the whole table slides; the bare part of it moves the light, as everywhere.
-      const group = deal.groups[Math.round(slide.x)];
-      if (deal.pitch && target.kind === 'table' && group && y > group.papers[0].y - 12 && y < group.end + 12) return push(x);
+      const group = deal.groups.find(({ last }) => Math.round(slide.x) <= last);
+      const among = group && x > deal.groups[0].title.x - 12 && y > group.papers[0].y - 12 && y < group.end + 12;
+      if (deal.pitch && target.kind === 'table' && among) return push(x);
       const print = target.kind === 'older' && own(target.index);
       if (!print) return null;
       return deal.pitch && !print.picked.target ? push(x) : carry(print, x, y);
@@ -238,17 +246,22 @@ export const archive: PlaceMaker = kit => {
         if (high > most) [top, most] = [index, high];
         const [spot, hand] = [deal.groups[group]?.papers[n], handOf(run, group)];
         if (!spot) return;
+        print.part = deal.groups[group].parts[n];
         Object.assign(print.small, { w: spot.w, h: spot.h });
-        Object.assign(print.large, { w: hand.w, h: hand.h });
+        const { w, h, picture, side } = hand;
+        Object.assign(print.large, { w, h, picture, side });
       });
       frame.olderOnTop = top;
-      deal.groups.forEach(({ title, end }, k) => {
+      deal.groups.forEach((own, k) => {
         const pile = frame.piles[k];
+        const { x, there } = headOf(own, deal, slide.x);
         // On the table, wherever the camera is.
-        Object.assign(pile.title, kit.camera.project(from.set((title.x - foot.x) / foot.scale, FLOOR, (title.y - foot.y) / foot.scale)));
-        Object.assign(pile.end, kit.camera.project(from.set((title.x - foot.x) / foot.scale, FLOOR, (end - foot.y) / foot.scale)));
+        Object.assign(pile.title, kit.camera.project(from.set((x - foot.x) / foot.scale, FLOOR, (own.title.y - foot.y) / foot.scale)));
+        Object.assign(pile.end, kit.camera.project(from.set((x - foot.x) / foot.scale, FLOOR, (own.end - foot.y) / foot.scale)));
+        Object.assign(pile, { first: own.first, there });
       });
       frame.pitch = deal.pitch;
+      frame.parts = deal.parts;
       frame.part = slide.x;
     },
     dispose: () => prints.forEach(({ paper }) => paper.dispose())

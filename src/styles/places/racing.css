@@ -1,13 +1,15 @@
 /* The stands: #/corrida. */
 .racing__title { font-size: max(2.5 * var(--u), 22px); font-weight: 720; font-stretch: 74.5%; line-height: 1; letter-spacing: -0.006em; }
-.racing .track { flex: none; width: min(30 * var(--u), 52svh); margin: calc(1 * var(--u)) 0; }
+/* With larger letters around it the drawing gives them its room. */
+.racing .track { flex: 0 1 auto; min-height: 100px; width: min(30 * var(--u), 52svh); margin: calc(1 * var(--u)) 0; }
 .racing h2 { font-size: max(2.5 * var(--u), 24px); font-weight: 720; font-stretch: 74.5%; line-height: 1.02; letter-spacing: -0.006em; }
 .racing p { margin-top: 4px; font-size: max(1.12 * var(--u), 16px); }
 .racing h2 + p { font-weight: 600; }
 
-/* The name of a row stands on the edge of its ledge, turned with it. The button reaches further than the tag. */
-.ledge { position: absolute; left: 0; top: 0; display: grid; place-items: center start; width: max-content; height: 44px; margin-top: -22px; transform-origin: 0 50%; }
-.ledge span { display: block; padding: 0.32em 0.6em 0.3em; border-radius: 5px; background: var(--cream); font-size: max(0.98 * var(--u), 14px); font-weight: 600; font-stretch: 84%; line-height: 1; white-space: nowrap; box-shadow: 1px 2px 2px #18191859; transition: background 0.2s, color 0.2s; }
+/* The name of a row hangs from the edge of its ledge, turned with it, between its photos and the ones of the next row. The
+   button reaches further than the tag: `--tall` is the way to the next name, up to 44 px. */
+.ledge { --tall: 44px; position: absolute; left: 0; top: calc(-0.38 * var(--tall)); display: grid; grid-template-rows: 38% auto; align-items: start; width: max-content; height: var(--tall); transform-origin: 0 38%; }
+.ledge span { grid-row: 2; translate: 0 -24%; padding: 0.25em 0.55em 0.23em; border-radius: 5px; background: var(--cream); font-size: max(0.98 * var(--u), 14px); font-weight: 600; font-stretch: 84%; line-height: 1; white-space: nowrap; box-shadow: 1px 2px 2px #18191859; transition: background 0.2s, color 0.2s; }
 .ledge[aria-pressed='true'] span { background: var(--ink); color: var(--cream); }
 .ledge:focus-visible { outline: none; box-shadow: none; }
 .ledge:focus-visible span { box-shadow: 0 0 0 2px var(--cream), 0 0 0 5px var(--ink); }
@@ -18,12 +20,33 @@
 .zones button { position: relative; height: 44px; padding: 0 max(0.95 * var(--u), 10px); border-radius: 8px; font-size: max(1.5 * var(--u), 17px); font-weight: 685; font-stretch: 73%; line-height: 1; white-space: nowrap; }
 .zones__tag { position: absolute; left: 0; top: calc(22px - max(1.225 * var(--u), 15px)); height: max(2.45 * var(--u), 30px); border-radius: 8px; background: var(--cream); }
 
+/* The ways to the games beside it: ink on the table, and never one without the other. */
+.racing__ways { display: inline-flex; margin-left: max(0.3 * var(--u), 0px); }
+.racing__ways button { display: grid; place-items: center; width: 44px; height: 46px; border-radius: 6px; }
+/* What the games are played with: only where the visitor may have neither. */
+.for-keys { display: none; }
+@media (pointer: coarse) {
+  .for-keys { display: block; }
+}
+
 /* A low window: the drawing and what it says stand side by side. */
 @media (max-height: 559.98px) and (min-aspect-ratio: 1/1) {
-  .racing { display: grid; grid-template-columns: auto minmax(190px, 1fr); grid-template-rows: auto 1fr; align-content: center; gap: 6px 16px; width: 54vw; top: 48px; }
+  .racing { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; align-content: safe center; gap: 4px 14px; width: 56vw; top: 48px; bottom: 6px; }
   .racing__title { grid-column: 1 / -1; }
-  .racing .track { width: min(27vw, 66svh); margin: 0; align-self: center; }
+  .racing .track { width: min(25vw, 64svh); margin: 0; align-self: center; }
   .racing__game { align-self: center; }
+  .racing .actions { gap: 0 6px; margin-top: 8px; }
+  .racing .button { padding: 0 12px; }
+  /* On a line of their own, with the point of the first one under the words. */
+  .racing__ways { flex-basis: 100%; margin-left: -12px; }
+  /* The chosen game has its name right beside the stands, and here the photos are small. */
+  .ledge[aria-pressed='true']:not(:focus-visible) { opacity: 0 !important; pointer-events: none; }
+}
+@media (max-height: 339.98px) and (min-aspect-ratio: 1/1) {
+  .for-keys { display: none; }
+}
+@media (max-height: 319.98px) and (min-aspect-ratio: 1/1) {
+  .racing .racing__size { display: none; }
 }
 @media (max-aspect-ratio: 1/1) {
   .racing { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 1svh 18px; align-items: center; }
@@ -31,6 +54,7 @@
   .racing .track { width: min(100%, 24svh); margin: 0; justify-self: center; }
   .racing__game { display: contents; }
   .racing .actions { grid-column: 1 / -1; flex-wrap: nowrap; margin: 0; }
+  .racing .button { padding: 0 clamp(12px, 4vw, 18px); white-space: nowrap; }
   .racing h2 { font-size: clamp(22px, 5.6vw, 40px); }
   .racing p { font-size: clamp(16px, 2.4vw, 20px); line-height: 1.25; }
   .zones { position: relative; left: 0; bottom: 0; translate: none; order: -1; grid-column: 1 / -1; margin: 0 -10px; }
@@ -41,4 +65,3 @@
 }
 /* On a large window the buttons grow with the words around them. */
 :is(.racing, .race) .button { min-height: max(3.2 * var(--u), 46px); font-size: max(1.18 * var(--u), 17px); }
-:is(.racing, .race) .button.is-square { min-width: max(3.05 * var(--u), 44px); }

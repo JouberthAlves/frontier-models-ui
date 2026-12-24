@@ -8,3 +8,4 @@ declare const seen: any;
 declare const __app: any;
 declare const __orbit: any;
 declare const inside: any;
+declare const cleared: any;

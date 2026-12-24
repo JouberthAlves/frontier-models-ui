@@ -1,19 +1,17 @@
 import { orbitArena } from '../../data/archive';
-import { poseOf } from '../../data/poses';
+import { HOLD, poseOf } from '../../data/poses';
 import { clamp, mix, mod, RAD } from '../../lib/math';
 import { PHOTOS } from '../../lib/lap';
-import { spotsIn } from '../../studio/places/spots';
+import { spotsIn, TALL, TILT } from '../../studio/places/spots';
 import type { Frame, Layout, Slab, View } from '../../studio/types';
 import { focalOf, SLOTS, windowOf, type Laid, type Photo } from './photos';
 import { seat, standing, type Vec } from './planetMath';
 
 // Where the pieces of a photo are on the page, said the way the 3D studio says it.
 
-/** The camera of an open planet looks down by this much (VIEW in studio/places/planet.ts): the vertical of the studio
- *  as it sees it. */
-const UPRIGHT: Vec = [0, Math.cos(0.14), Math.sin(0.14)];
-/** The most the rings of a planet may lean, and the ring that it rests on: studio/places/planet.ts and measures.ts. */
-const LEAN = 48 * RAD;
+/** The vertical of the studio, as the camera of an open planet sees it. */
+const UPRIGHT: Vec = [0, Math.cos(HOLD.el), Math.sin(HOLD.el)];
+/** The ring that a planet rests on: studio/measures.ts. */
 const CUP = { radius: 0.5, y: -Math.sqrt(1 - 0.5 ** 2) };
 /** The lamp at rest, in degrees around the table and over it: LAMP in studio/lamp.ts. */
 const LAMP = { around: -40, height: 45 };
@@ -27,7 +25,7 @@ const INSIDE = 10;
 
 /** Which way the planet of an author stands under the hand. Two authors share the pose of the first one. */
 export const poseIn = ({ author, body }: Pick<View, 'author' | 'body'>, turn: number, tilt: number) =>
-  standing(poseOf(orbitArena[author].id, body)?.pose ?? [1, 0, 0, 0, 1, 0, 0, 0, 1], turn, tilt, UPRIGHT, body === 'saturn' ? LEAN : null);
+  standing(poseOf(orbitArena[author].id, body)?.pose ?? [1, 0, 0, 0, 1, 0, 0, 0, 1], turn, tilt, UPRIGHT, body === 'saturn' ? HOLD.lean : null);
 function flatOf({ author, other, body }: Pick<View, 'author' | 'other' | 'body'>): number {
   const flat = (who: number) => poseOf(orbitArena[who].id, body)?.flat ?? 1;
   return other === null ? flat(author) : (flat(author) + flat(other)) / 2;
@@ -40,6 +38,12 @@ export function slotAt(slots: number[][], away: number): number[] {
   return a.map((n, i) => mix(n, b[i], at % 1));
 }
 
+/** Px of the page of a point near the globe, said from its middle in radii: to the right, up and towards the lens. */
+function project({ x, y, r }: Frame['globe'], [ex, ey, ez]: number[], [px, py, pz]: Vec) {
+  const focal = r * Math.sqrt(ez * ez - 1);
+  return { x: x + focal * ((px - ex) / (ez - pz) + ex / ez), y: y - focal * ((py - ey) / (ez - pz) + ey / ez) };
+}
+
 export function writeModel(frame: Frame, photo: Photo, { k, x, y }: Laid, view: View, lap: number) {
   const [gx, gy, r] = photo.globe;
   Object.assign(frame.globe, { x: x + k * gx, y: y + k * gy, r: k * r });
@@ -50,10 +54,7 @@ export function writeModel(frame: Frame, photo: Photo, { k, x, y }: Laid, view: 
   const [right, foot] = [0, 1].map(side => Math.max(...out.filter((_, i) => i % 2 === side)));
   Object.assign(frame.base, { x: left, y: top, w: right - left, h: foot - top });
   Object.assign(frame.drawer, { x: mix(left, right, DRAWER[0]), y: mix(top, foot, DRAWER[1]) });
-  const [ex, ey, ez] = photo.eye;
-  const tip = view.place === 'author' ? [0, 1, 0] : TIP;
-  const focal = frame.globe.r * Math.sqrt(ez * ez - 1);
-  Object.assign(frame.axis, { x: frame.globe.x + focal * ((tip[0] - ex) / (ez - tip[2]) + ex / ez), y: frame.globe.y - focal * ((tip[1] - ey) / (ez - tip[2]) + ey / ez) });
+  Object.assign(frame.axis, project(frame.globe, photo.eye, view.place === 'author' ? [0, 1, 0] : TIP));
   frame.wedge = view.author;
   frame.lap = mod(lap, PHOTOS);
   frame.photo = mod(Math.round(lap), PHOTOS);
@@ -89,24 +90,24 @@ export function writeModel(frame: Frame, photo: Photo, { k, x, y }: Laid, view: 
   });
 }
 
-export function writePlanet(frame: Frame, { at }: Photo, { k, x, y }: Laid, view: View, turn: number, tilt: number) {
+export function writePlanet(frame: Frame, { at, eye }: Photo, { k, x, y }: Laid, view: View, turn: number, tilt: number) {
   const pose = poseIn(view, turn, tilt);
   const north: Vec = [pose[0][1], pose[1][1], pose[2][1]];
   // A perfect ball stands right in the middle of the studio. A flat planet sits a little lower on its ring.
   frame.globe.x = x + k * at[0];
   frame.globe.y = y + k * (at[1] - seat(flatOf(view), north, UPRIGHT, CUP) * UPRIGHT[1] * at[2]);
   const reach = Math.max(1, ...[view.author, view.other].map(who => (who === null ? 1 : (poseOf(orbitArena[who].id, view.body)?.rings?.outer ?? 1))));
-  frame.crown = frame.globe.y - Math.max(1, reach * Math.sqrt(1 - north[1] ** 2)) * frame.globe.r;
+  frame.crown = frame.globe.y - frame.globe.r;
+  // The point of the rings that is furthest up in the picture. Where they lean to the visitor the lens has it higher still.
+  const open = Math.sqrt(1 - north[1] ** 2);
+  if (reach > 1 && open > 0.01) frame.crown = Math.min(frame.crown, project(frame.globe, eye, [0, reach * open, (-reach * north[1] * north[2]) / open]).y);
   frame.spin.turn = Math.round(mod(turn / RAD + 180, 360) - 180);
   frame.spin.tilt = Math.round(tilt / RAD);
 }
 
 /* ---------- the large prints ---------- */
 
-/** The same numbers as in studio/places/race.ts. */
-const MARGIN = 0.015;
-const TILT = { side: -3.2 * RAD, back: -2 * RAD };
-export const tallOf = (w: number) => w * (9 / 16 + 2 * MARGIN * (7 / 16));
+export const tallOf = (w: number) => w * TALL;
 
 /** Corners on the page of a print held in front of the camera, a little to the lamp and with its top away. `turn`: in
  *  its own plane, counted as the studio does, to the left. */

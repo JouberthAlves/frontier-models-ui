@@ -32,19 +32,23 @@ export function Racing({ titleRef, columnRef }: PlaceProps) {
           <div aria-live="polite">
             <h2>{model}</h2>
             <p>{arenaTracks[game].name}</p>
-            <p>{trackSize(i18n, game)}</p>
+            <p className="racing__size">{trackSize(i18n, game)}</p>
+            {liveUrl && <p className="for-keys">{t.race.controls}</p>}
           </div>
           <div className="actions">
             {liveUrl && <ExternalLink className="button is-strong" href={liveUrl}>{t.race.play}</ExternalLink>}
             <a className="button" href={formatRoute({ ...getState(), place: 'race', game })}>
               {t.racing.photos}
             </a>
-            <button type="button" className="button is-square" aria-label={t.racing.previous} onClick={() => step(-1)}>
-              <Icon name="back" />
-            </button>
-            <button type="button" className="button is-square" aria-label={t.racing.following} onClick={() => step(1)}>
-              <Icon name="forward" />
-            </button>
+            {/* Ink on the table, as the ways to the photos of an open game, and always together. */}
+            <span className="racing__ways">
+              <button type="button" aria-label={t.racing.previous} onClick={() => step(-1)}>
+                <Icon name="back" />
+              </button>
+              <button type="button" aria-label={t.racing.following} onClick={() => step(1)}>
+                <Icon name="forward" />
+              </button>
+            </span>
           </div>
         </div>
         <Zones />

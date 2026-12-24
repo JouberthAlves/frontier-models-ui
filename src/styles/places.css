@@ -12,7 +12,7 @@
 
 .compare { display: flex; flex-wrap: wrap; gap: 0 max(1.4 * var(--u), 16px); }
 .compare.is-open { display: block; margin-top: max(0.6 * var(--u), 6px); }
-.compare__head { display: flex; align-items: baseline; gap: max(1.4 * var(--u), 16px); }
+.compare__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 max(1.4 * var(--u), 16px); white-space: nowrap; }
 .compare__head p { font-size: max(1.12 * var(--u), 16px); }
 
 @media (max-aspect-ratio: 1/1) {

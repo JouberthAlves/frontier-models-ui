@@ -3,40 +3,59 @@
 .author { justify-content: flex-start; }
 .author .place-title { margin-top: auto; }
 .author .author__line { font-weight: 420; line-height: 1.3; text-wrap: balance; }
-.author__turn { font-size: max(1.12 * var(--u), 16px); }
-p.author__turn { display: flex; align-items: center; min-height: 44px; }
+/* The sentence and the way back are one over the other, and take the room of the longer one: a planet that was just turned
+   does not move the text, nor the text the planet. */
+.author__turn { display: grid; justify-items: start; }
+.author__turn > * { grid-area: 1 / 1; display: flex; align-items: center; min-height: 44px; font-size: max(1.12 * var(--u), 16px); }
+.author__turn:not(.is-turned) > button, .author__turn.is-turned > p { visibility: hidden; }
 .author__links { display: flex; flex-wrap: wrap; align-items: center; gap: 0 max(1.4 * var(--u), 16px); margin-top: max(0.6 * var(--u), 6px); }
 .author .actions { margin-top: max(1.1 * var(--u), 8px); }
 
-.author .names.is-small { margin-left: -10px; --row: 44px; }
+.author .names.is-small { margin-left: -10px; --row: max(2.7 * var(--u), 44px); }
 .author .names.is-small [data-item] { padding: 0 12px 0 10px; font-size: max(1.75 * var(--u), 20px); }
 
 .author .author__bodies { display: flex; margin: auto 0 0 calc(-1 * max(0.75 * var(--u), 8px)); --row: max(2.9 * var(--u), 44px); }
 .author .author__bodies [data-item] { padding: 0 max(0.75 * var(--u), 8px); font-size: max(1.6 * var(--u), 18px); }
 
-.sides { position: absolute; left: 0; top: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; width: 100vw; font-size: max(1.6 * var(--u), 16px); font-weight: 685; font-stretch: 74.5%; line-height: 1.2; white-space: nowrap; pointer-events: none; }
-.sides span:first-child { text-align: right; }
+/* The names over the two halves. Their size is also in `namesOver` (studio/places/spots.ts), which gives them the room. */
+.sides { position: absolute; left: 0; top: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 28px; width: 100vw; font-size: max(1.6 * var(--u), 16px); font-weight: 685; font-stretch: 74.5%; line-height: 1.2; white-space: nowrap; }
+.sides .link { justify-self: start; font-size: inherit; font-weight: inherit; }
+.sides .link:first-child { justify-self: end; }
 
+/* Where the text has little height, what can be done is in two rows: the project first, then its planet. While two are
+   compared the first one goes: a name over the globe opens its author. */
+@media (max-aspect-ratio: 1/1), (max-height: 559.98px) {
+  .author__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; align-self: stretch; margin-top: 6px; }
+  .author__acts::after { content: ''; order: 1; flex: 0 0 100%; }
+  .author .actions, .author__links { display: contents; }
+  .author__turn { order: 3; }
+  .author .compare { order: 2; column-gap: 14px; }
+  .author .compare.is-open { flex: 0 0 100%; margin: 0; }
+  .author.is-pair .author__acts :is(.actions, .author__links > .link), .author.is-choosing :is(.author__line, .author__turn) { display: none; }
+}
 /* A low window: everything on one line that can be. */
 @media (max-height: 559.98px) and (min-aspect-ratio: 1/1) {
   .author { width: max(31 * var(--u), 49vw); }
   .author .place-title { font-size: 4.5vw; }
   .author .author__line { margin-top: 6px; }
   .author .author__bodies { --row: 44px; }
-  p.author__turn { min-height: 32px; }
-  .author__links, .compare { column-gap: 14px; }
-  .author.is-choosing :is(.author__line, .author__turn) { display: none; }
   .author .names.is-small { display: grid; grid-template: repeat(3, auto) / repeat(2, max-content); grid-auto-flow: column; column-gap: 12px; }
 }
+@media (max-height: 399.98px) and (min-aspect-ratio: 1/1) {
+  .author .author__line { display: none; }
+  .author.is-choosing .place-title { position: absolute; clip-path: inset(50%); }
+}
 @media (max-aspect-ratio: 1/1) {
-  .author .place-title { margin-top: 0; }
-  .author .author__bodies { order: -1; align-self: stretch; justify-content: space-between; margin: 0 -10px max(0.8svh, 6px); }
+  .author .place-title { margin-top: 0; font-size: min(10vw, 5.4svh); }
+  .author .author__bodies { order: -1; align-self: stretch; justify-content: space-between; margin: 0 -10px max(1.6svh, 8px); }
   .author .author__bodies [data-item] { padding: 0 10px; font-size: clamp(17px, 4.5vw, 32px); }
-  .author .author__line, .author__turn, .author .link { font-size: clamp(16px, 2.4vw, 22px); }
+  .author .author__line, .author__turn > *, .author .link { font-size: clamp(16px, 2.4vw, 22px); }
   .author .author__line { margin-top: 6px; }
-  p.author__turn { min-height: 36px; }
-  /* The names stand over the two halves: the picture needs the room more than these lines do. */
-  .author:is(.is-choosing, .is-pair) :is(.author__line, .author__turn) { display: none; }
   .author .names.is-small { display: grid; grid-template: repeat(3, auto) / repeat(2, minmax(0, max-content)); grid-auto-flow: column; column-gap: 12px; margin-right: -10px; }
   .author .names.is-small [data-item] { padding: 0 10px; font-size: clamp(18px, 5vw, 36px); }
+}
+/* The picture needs the room more than what the tag of the planet already says. */
+@media (max-aspect-ratio: 1/1) and (max-height: 739.98px) {
+  .author .author__line { display: none; }
+  .author.is-choosing .place-title { position: absolute; clip-path: inset(50%); }
 }

@@ -21,6 +21,8 @@ export async function loadSized(src: string, width: number, shape = 16 / 9): Pro
 /** Gives the photos in front of the elected row their large files, once the lap rests. The others keep the sheet, which
  *  has all the px they can show. */
 export function createFine(kit: Kit) {
+  /** How many px each file that is up has across: a window that grows needs it again. */
+  const wide = Array<number>(FINE).fill(0);
   let wanted = '';
   let timer = 0;
   let disposed = false;
@@ -30,19 +32,24 @@ export function createFine(kit: Kit) {
     uFine.value[k]?.dispose();
     uFine.value[k] = null;
     uFineOf.value[k].set(-1, 0);
+    wide[k] = 0;
     return { uFine, of: uFineOf.value[k] };
   }
 
   async function bring(ring: number, photo: number, width: number, key: string) {
     const k = photo % FINE;
     const { uFineOf } = kit.model.rings[ring].uniforms;
-    if ((uFineOf.value as Vector2[])[k].x === photo) return;
+    const same = () => (uFineOf.value as Vector2[])[k].x === photo;
+    if (same() && wide[k] >= width) return;
     const texture = await loadSized(photoSrc(racingArena[ring].id, photo), width);
     if (!texture) return;
     if (disposed || key !== wanted) return texture.dispose();
+    const sharper = same();
     const { uFine, of } = clear(ring, k);
     uFine.value[k] = texture;
-    of.set(photo, 0);
+    wide[k] = width;
+    of.set(photo, sharper ? 1 : 0);
+    if (sharper) return kit.wake();
     kit.show({
       get value() {
         return of.x === photo ? of.y : 1;
@@ -56,12 +63,12 @@ export function createFine(kit: Kit) {
   return {
     /** The photo in front, and how many px of the screen it takes across. Asked every frame. */
     want(ring: number, photo: number, px: number) {
-      const key = `${ring} ${photo} ${px > ENOUGH}`;
+      const width = px > ENOUGH ? Math.min(1920, Math.ceil(px / 128) * 128) : 0;
+      const key = `${ring} ${photo} ${width}`;
       if (key === wanted) return;
       wanted = key;
       window.clearTimeout(timer);
-      if (px <= ENOUGH) return;
-      const width = Math.min(1920, Math.ceil(px / 128) * 128);
+      if (!width) return;
       timer = window.setTimeout(() => {
         for (const by of [0, 1, -1, 2, -2]) void bring(ring, mod(photo + by, PHOTOS), width, key);
       }, REST);

@@ -1,3 +1,4 @@
+import { fileAt } from '../../data/address';
 import { orbitArena, racingArena } from '../../data/archive';
 import { mix } from '../../lib/math';
 import { clearWords, type Move } from '../../studio/clear';
@@ -37,8 +38,10 @@ export interface Photo {
   piece?: number[];
   /** An open planet: what of the stand is in front of it. */
   cup?: number[];
-  /** The outline of the rings that lie on the table. */
-  outline?: number[];
+  /** Closed convex lines around the dark pieces of the model, which no word of the page may lie on, and around what has to
+   *  stay in the window: the ones that the place gives to `clearShot` (studio/shots.ts). */
+  dark?: number[][];
+  kept?: number[];
 }
 export const SLOTS = 4;
 
@@ -51,35 +54,36 @@ export const photos = taken.photos as Record<string, Photo>;
 /** The author whose wedge is in front in the photo of the opening. */
 export const front: number = Math.max(0, orbitArena.findIndex(({ id }) => id === taken.front));
 
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
 /** The file for a photo that is shown `share` as large as it was taken, or one that goes on it. */
 export function fileOf(key: string, share: number): string {
   const { w, files } = photos[key];
   const px = w * share * Math.min(window.devicePixelRatio || 1, 2);
   const small = files.length > 1 && files[1] > px * 0.92;
-  return `${base}/still/${key}${small ? '-small' : ''}.webp`;
+  return fileAt(`still/${key}${small ? '-small' : ''}.webp`);
 }
-export const pieceOf = (name: string) => `${base}/still/${name}.webp`;
+export const pieceOf = (name: string) => fileAt(`still/${name}.webp`);
 /** A photo of a lap, for the prints of a row. */
-export const printOf = (game: number, photo: number) => `${base}/still/laps/${racingArena[game].id}/${photo}.webp`;
+export const printOf = (game: number, photo: number) => fileAt(`still/laps/${racingArena[game].id}/${photo}.webp`);
 
 /** Of the lens of the studio, in px of the page: see studio/shots.ts. */
 export const focalOf = (height: number) => height / 2 / Math.tan((26 * Math.PI) / 360);
 /** The text stands beside the model, not under it. */
 export const isBeside = ({ width, free }: Layout) => free.x > 0.08 * width;
-/** The free window of the page, as in studio/shots.ts. */
-export const windowOf = ({ width, height, free }: Layout): Rect => (free.w > 80 && free.h > 80 ? free : { x: 0, y: 0, w: width, h: height });
+/** The free window of the page, never narrower than this: as in studio/shots.ts. */
+const LEAST = 80;
+export function windowOf({ width, height, free }: Layout): Rect {
+  const [w, h] = [Math.max(LEAST, free.w), Math.max(LEAST, free.h)];
+  return { x: Math.max(0, Math.min(free.x, width - w)), y: Math.max(0, Math.min(free.y, height - h)), w, h };
+}
 
 /** Width over height under which a window that lies is almost a square. */
 const SQUARISH = 1.3;
-/** Which photo a place shows. A low window and an upright one have room for three rows of the stands. `slides`: the table
- *  of the archive has more than fits. */
-export function photoOf({ place, game, body }: View, layout: Layout, slides = false): string {
+/** Which photo a place shows. A low window and an upright one have room for three rows of the stands. */
+export function photoOf({ place, game, body }: View, layout: Layout): string {
   const shape = isBeside(layout) ? 'lying' : 'upright';
   if (place === 'racing' || place === 'race') return `${place}-${racingArena[game].id}-${layout.width > layout.height && layout.height >= 560 ? 'all' : 'few'}`;
   // Seen from as far as in a squarish window the rings lie flatter: from closer they would open under the words.
   if (place === 'author') return `${body === 'saturn' ? 'saturn' : 'planet'}-${shape === 'lying' && layout.width < SQUARISH * layout.height ? 'square' : shape}`;
-  if (place === 'archive' && slides && shape === 'lying') return 'archive-low';
   return `${place}-${shape}`;
 }
 export const globeOf = (author: number, orbitarium: string) => `globe-${orbitArena[author].id}-${orbitarium.split('-').pop()}`;
@@ -102,41 +106,32 @@ export interface Laid {
   x: number;
   y: number;
 }
-/** The photo with its subject where the studio would have it, moved only as far as it takes to cover the window. */
-export function lay({ w, h, at: [ax, ay, unit] }: Photo, to: { x: number; y: number; scale: number }, { width, height }: { width: number; height: number }): Laid {
-  const k = Math.max(to.scale / unit, width / w, height / h);
-  return { k, x: Math.min(0, Math.max(width - k * w, to.x - k * ax)), y: Math.min(0, Math.max(height - k * h, to.y - k * ay)) };
+/** The photo with its subject exactly where the studio would have it. Where it ends inside the window, `Room.tsx` goes on
+ *  with the table at its edges. */
+export function lay({ at: [ax, ay, unit] }: Photo, to: { x: number; y: number; scale: number }): Laid {
+  const k = to.scale / unit;
+  return { k, x: to.x - k * ax, y: to.y - k * ay };
 }
 
-/** The rings that lie on the table, as they are in a photo: two numbers for each point. */
-function ringsIn({ outline, rings: [x, y, w, h] }: Photo): number[] {
-  if (outline) return outline;
-  return Array.from({ length: 40 }, (_, i) => (i / 20) * Math.PI).flatMap(a => [x + (w / 2) * (1 + Math.cos(a)), y + (h / 2) * (1 + Math.sin(a))]);
-}
-/** A photo of the globe over its rings moves as the studio moves its camera: no word of the page lies on them. */
+const boxOf = (line: number[]): Rect => {
+  const [xs, ys] = [0, 1].map(from => line.filter((_, i) => i % 2 === from));
+  const [x, y] = [Math.min(...xs), Math.min(...ys)];
+  return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
+};
+
+/** A photo moves as the studio moves its camera: no word of the page lies on a dark piece of the model. */
 export function clearOf(photo: Photo, to: { x: number; y: number; scale: number }, layout: Layout) {
+  const { dark, kept } = photo;
+  if (!dark || !kept) return to;
   const { width, height, words } = layout;
   const free = windowOf(layout);
-  const [gx, gy, r] = photo.globe;
-  const rings = ringsIn(photo);
-  // It has to cover the window wherever it goes.
-  const seen = ({ x, y, k }: Move) => lay(photo, { x: to.x + x, y: to.y + y, scale: to.scale * k }, layout);
-  const ball = (move: Move) => {
-    const { k, x, y } = seen(move);
-    return { x: x + k * (gx - r), y: y + k * (gy - r), w: 2 * k * r, h: 2 * k * r };
+  const seen = (line: number[]) => (move: Move) => {
+    const { k, x, y } = lay(photo, { x: to.x + move.x, y: to.y + move.y, scale: to.scale * move.k });
+    return line.map((n, i) => (i % 2 ? y : x) + k * n);
   };
   const { x, y, k } = clearWords({
-    dark: [
-      move => {
-        const { k, x, y } = seen(move);
-        return rings.map((n, i) => (i % 2 ? y : x) + k * n);
-      },
-      move => {
-        const { x, y, w } = ball(move);
-        return Array.from({ length: 24 }, (_, i) => (i / 12) * Math.PI).flatMap(a => [x + (w / 2) * (1 + Math.cos(a)), y + (w / 2) * (1 + Math.sin(a))]);
-      }
-    ],
-    kept: ball,
+    dark: dark.map(seen),
+    kept: move => boxOf(seen(kept)(move)),
     room: { x: free.x, y: free.y, w: width - free.x, h: height - free.y },
     words,
     height

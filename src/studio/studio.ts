@@ -155,7 +155,9 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
       springs.settle();
       journey.arrive();
     }
-    let moving = rig.step(dt, Boolean(current().idles) && !entry);
+    // Under the keyboard the model rests: a handle in focus says aloud where its piece is.
+    const watched = document.activeElement?.getAttribute('role') === 'slider';
+    let moving = rig.step(dt, Boolean(current().idles) && !entry && !watched);
     moving = springs.step(dt) || moving;
     moving = (journey.step(trip) && !wait) || moving;
     for (const uniform of fading) {
@@ -201,6 +203,7 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
     }
 
     report.write(pose);
+    frame.stop = mod(Math.round(rig.lap.target), PHOTOS);
     for (const name of names) {
       const amount = journey.amount(name);
       frame.there[name] = amount;
@@ -238,7 +241,7 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
     rig.crankSpeed('sent');
     rig.turnCrank(CRANK_STEP);
   }
-  const usual = createHand({ camera, lamp, light, rig, pick, pose });
+  const usual = createHand({ camera, lamp, light, rig, pick, pose, opened: () => onEvent({ type: 'go', place: 'prompts' }) });
   const input = createInput({
     canvas,
     at: (x, y) => pick.at(x, y, current().pick),
@@ -365,6 +368,7 @@ export function createStudio({ canvas, view: firstView, layout: firstLayout, onE
         journey.go(view.place);
         camera.go(!still());
         rig.point(null);
+        input.forget();
         rig.touch();
         of(before.place).leave?.();
         void build('full');

@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useI18n } from './i18n/i18n';
 import { insist } from './lib/images';
-import { goUp, parentOf, useStore } from './state/store';
+import { getState, goUp, parentOf, useStore } from './state/store';
 import { useVersion } from './state/version';
 import { Guide } from './ui/Guide';
 import { nameOf } from './ui/heading';
 import { Prints } from './ui/archive/Prints';
 import { Language } from './ui/Language';
+import { Leaving } from './ui/Leaving';
 import { Navigation } from './ui/Navigation';
 import { Notice } from './ui/Notice';
 import { Pieces } from './ui/Pieces';
@@ -16,6 +17,9 @@ import { useStage } from './ui/useStage';
 
 /** The room of whoever has no GPU: it is not downloaded by anybody else. */
 const StillRoom = lazy(() => insist(() => import('./ui/still/Room')).then(room => room ?? { default: () => <></> }));
+
+/** ms that a spoken text stays: read once, and gone before somebody finds it on the page. */
+const SPOKEN = 4000;
 
 export default function App() {
   const i18n = useI18n();
@@ -44,6 +48,19 @@ export default function App() {
     return () => window.removeEventListener('keydown', up);
   }, [arrived, place]);
 
+  // Whoever walks the menu with the keyboard stays on it: the new place is said, for nothing else would.
+  const [said, setSaid] = useState('');
+  useEffect(() => {
+    const start = window.setTimeout(() => document.activeElement?.closest('.rows') && setSaid(nameOf(getState(), i18n)), 200);
+    const end = window.setTimeout(() => setSaid(''), SPOKEN);
+    return () => {
+      window.clearTimeout(start);
+      window.clearTimeout(end);
+    };
+    // Said when the place changes, not when the language does.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [place]);
+
   const Page = PAGES[place];
   return (
     <div className={`ui ${arrived ? '' : 'is-waiting'}`} data-place={place} data-from={trip.from}>
@@ -53,15 +70,22 @@ export default function App() {
           <StillRoom />
         </Suspense>
       )}
-      <Navigation />
+      <header>
+        <Navigation />
+        <Language />
+      </header>
       <main>
-        <Page key={place} titleRef={title} columnRef={column} />
+        <Leaving key={place} text={column}>
+          <Page titleRef={title} columnRef={column} />
+        </Leaving>
         <Sheets />
         <Prints />
+        <Pieces />
       </main>
-      <Language />
       <Guide arrived={arrived} />
-      <Pieces />
+      <p className="hidden" role="status">
+        {said}
+      </p>
       <Notice arrived={arrived} />
     </div>
   );

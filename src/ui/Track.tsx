@@ -15,8 +15,10 @@ export function Track() {
   const drawing = useRef<TrackDrawing>(null);
 
   useEffect(() => {
+    if (!box.current) return;
     const track = createTrack({
       game: getState().game,
+      box: box.current,
       onPick: electGame,
       onPoint(index) {
         stage.studio?.point(index === null ? null : { kind: 'ring', index });
@@ -26,7 +28,7 @@ export function Track() {
       }
     });
     drawing.current = track;
-    box.current?.prepend(...track.sheets);
+    box.current.prepend(...track.sheets);
     const leave = stage.follow(({ lap, light }) => {
       track.setLap(lap);
       track.setShadow(light.shadow);

@@ -5,8 +5,13 @@ import { getState } from '../state/store';
 import type { Layout, Rect } from '../studio/types';
 import { stage } from './stage';
 
-/** Every line of ink inside some elements, by the box of its letters. */
-export function wordsIn(roots: (Element | null | undefined)[]): Rect[] {
+/** Something to press that has paper of its own, or gets it when it is chosen: a corner of it over the model would look as
+ *  bad as a word there. */
+const PAPER = '.button, .names [data-item]';
+/** px of that paper that need no air around them: there is some between its edge and its letters. */
+const INSET = 8;
+/** Every line of ink inside some elements, by the box of its letters. `papers`: by the box of its paper, where it has one. */
+export function wordsIn(roots: (Element | null | undefined)[], papers = false): Rect[] {
   const words: Rect[] = [];
   const line = document.createRange();
   for (const root of roots) {
@@ -14,9 +19,14 @@ export function wordsIn(roots: (Element | null | undefined)[]): Rect[] {
     const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     while (texts.nextNode()) {
       const { currentNode: text } = texts;
-      if (!text.nodeValue?.trim() || text.parentElement?.closest('.hidden')) continue;
+      const { parentElement: around } = text;
+      // Some titles are only for the ear.
+      if (!text.nodeValue?.trim() || !around || around.closest('.hidden') || getComputedStyle(around).clipPath === 'inset(50%)') continue;
+      const paper = papers && around.closest(PAPER);
       line.selectNodeContents(text);
-      for (const { x, y, width: w, height: h } of line.getClientRects()) {
+      const inset = paper ? INSET : 0;
+      for (const box of paper ? [paper.getBoundingClientRect()] : line.getClientRects()) {
+        const [x, y, w, h] = [box.x + inset, box.y + inset, box.width - 2 * inset, box.height - 2 * inset];
         if (w > 1 && h > 1 && x < window.innerWidth && x + w > 0) words.push({ x, y, w, h });
       }
     }
@@ -53,7 +63,7 @@ export function useStage(count: (arrived: number, total: number) => string) {
       height,
       free: { x: left, y: top, w: Math.max(0, right - left), h: Math.max(0, bottom - top) },
       column: { x: box?.x ?? 0, y: box?.y ?? 0, w: box?.width ?? 0, h: box?.height ?? 0 },
-      words: wordsIn([column.current?.closest('section'), document.querySelector('.rows:not(.is-home)'), document.querySelector('.language')])
+      words: wordsIn([column.current?.closest('section'), document.querySelector('.rows:not(.is-home)'), document.querySelector('.language')], true)
     };
   };
   const settle = () => stage.studio?.update(getState(), measure());
@@ -95,12 +105,13 @@ export function useStage(count: (arrived: number, total: number) => string) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [place]);
 
-  // The control that was clicked is gone: the focus goes to the title, not to nowhere.
+  // The control that was clicked is gone, or is on its way out: the focus goes to the title, not to nowhere.
   const before = useRef(place);
   useEffect(() => {
     if (before.current === place) return;
     before.current = place;
-    if (document.activeElement === document.body) title.current?.focus({ preventScroll: true });
+    const { activeElement } = document;
+    if (activeElement === document.body || activeElement?.closest('[inert]')) title.current?.focus({ preventScroll: true });
   }, [place]);
 
   return { canvas, title, column, arrived };

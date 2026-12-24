@@ -6,8 +6,9 @@ import { AXIS_LINE, leaningRings, outlineOf } from './frame';
 import { leads } from './leads';
 import type { PlaceMaker } from './place';
 
-/** Photos a second while the menu points at the racing games. */
+/** Photos a second while the menu points at the racing games, and for how many seconds: a pointer may be left there. */
 const WHIRL = 1.5;
+const SHOW = 10;
 /** What the model does when the menu points at a part of it. */
 const ANSWER = { lift: 0.075, raise: 0.1, drawer: 0.2 };
 
@@ -44,6 +45,7 @@ export const home: PlaceMaker = kit => {
   const whirl = kit.spring(0, 3);
   const raise = kit.spring(0, 4);
   let pointed: Section | null = null;
+  let whirled = 0;
 
   function hint(section: Section | null) {
     if (section === pointed) return;
@@ -52,6 +54,7 @@ export const home: PlaceMaker = kit => {
     rig.touch();
     lift.target = section === 'racing' ? ANSWER.lift : 0;
     whirl.target = section === 'racing' && !kit.reduced() ? 1 : 0;
+    whirled = 0;
     raise.target = section === 'archive' ? ANSWER.raise : 0;
     drawer.target = section === 'prompts' ? ANSWER.drawer : 0;
   }
@@ -73,6 +76,8 @@ export const home: PlaceMaker = kit => {
     hint,
     step(dt) {
       if (whirl.x > 0) rig.carry(rig.lap, whirl.x * WHIRL * dt);
+      whirled += dt;
+      if (whirled > SHOW) whirl.target = 0;
       return whirl.x > 0;
     },
     // Added, not blended: what is left of an answer fades by its own spring when the visitor leaves.

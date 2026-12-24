@@ -6,6 +6,7 @@ import { PHOTOS } from '../../lib/lap';
 import { useStore } from '../../state/store';
 import type { Slab } from '../../studio/types';
 import { lay, useFrame } from '../lay';
+import { stage } from '../stage';
 
 const STEPS: Record<string, number> = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 10, PageDown: -10 };
 
@@ -33,10 +34,9 @@ export function Prints({ pass }: { pass: (photos: number) => void }) {
   });
   const onKey = (event: KeyboardEvent) => {
     const step = STEPS[event.key];
-    const now = Number(event.currentTarget.getAttribute('aria-valuenow'));
     if (step) pass(step);
-    else if (event.key === 'Home') pass(1 - now);
-    else if (event.key === 'End') pass(PHOTOS - now);
+    else if (event.key === 'Home') pass(-stage.stop);
+    else if (event.key === 'End') pass(PHOTOS - 1 - stage.stop);
     else return;
     event.preventDefault();
   };
@@ -51,6 +51,8 @@ export function Prints({ pass }: { pass: (photos: number) => void }) {
               names.current[k] = element;
             }}
             className="print-name"
+            // Until its print is there, and `place` says so.
+            style={{ opacity: 0 }}
           >
             <span className="tag">{racingArena[one].model}</span>
           </span>
